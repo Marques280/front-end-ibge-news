@@ -35,7 +35,7 @@ const Stack = createNativeStackNavigator();
 const API = API_URL;
 
 const IBGE_URL =
-  'https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=30&page=1&tipo=noticia';
+  'https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=100&page=1&tipo=noticia';
 
 const LOCALIDADES_URL =
   'https://servicodados.ibge.gov.br/api/v1/localidades';
@@ -45,27 +45,46 @@ const POPULATION_URL =
 
 // CATEGORIAS
 function getNewsCategory(item) {
-  const editorial = Array.isArray(item.editorias)
-    ? item.editorias.join(' ')
+  const editorias = Array.isArray(item.editorias)
+    ? item.editorias
+        .map(editoria =>
+          typeof editoria === 'string'
+            ? editoria
+            : editoria?.nome || editoria?.titulo || ''
+        )
+        .join(' ')
     : String(item.editorias || item.editoria || '');
 
-  const content = `${editorial} ${item.titulo || ''} ${
-    item.introducao || ''
-  }`.toLowerCase();
+  const content = `
+    ${editorias}
+    ${item.titulo || ''}
+    ${item.introducao || ''}
+  `
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 
-  if (/geociencias|geociências|territorio|território|cartografia|mapa/.test(content)) {
+  if (
+    /geociencias|territorio|cartografia|mapa/.test(content)
+  ) {
     return 'Geociências';
   }
 
-  if (/meio ambiente|ambiental|desmatamento|biodiversidade|clima/.test(content)) {
+  if (
+    /meio ambiente|meio-ambiente|ambiental|desmat|biodivers|clima|queimada|sustentabilidade|preservacao|conservacao|bioma|floresta|amazonia|cerrado|pantanal|mata atlantica|recursos naturais|vegetacao|fauna|flora|poluicao|ecolog|emissao de gases|mudancas climaticas/.test(content)
+  ) {
     return 'Meio ambiente';
   }
 
-  if (/economia|economico|econômico|inflação|inflacao|pib|industria|indústria|comercio|comércio|agropecuaria|agropecuária/.test(content)) {
+  if (
+    /economia|economico|inflacao|pib|industria|comercio|agropecuaria|producao economica|mercado/.test(content)
+  ) {
     return 'Economia';
   }
 
-  if (/social|população|populacao|saúde|saude|educação|educacao|cultura|moradia|trabalho/.test(content)) {
+  if (
+    /social|populacao|saude|educacao|cultura|moradia|trabalho|emprego|familia|demografia/.test(content)
+  ) {
     return 'Sociedade';
   }
 
