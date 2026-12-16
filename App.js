@@ -1,4 +1,12 @@
-import React, { useEffect, useState, useCallback } from 'react';
+
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+  useContext,
+  createContext,
+  useMemo,
+} from 'react';
 
 import {
   View,
@@ -20,18 +28,21 @@ import {
 } from '@react-navigation/native';
 
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-
 import * as Location from 'expo-location';
-
 import { API_URL } from './src/config';
 
 const Stack = createNativeStackNavigator();
+
 const API = API_URL;
 
 const IBGE_URL =
   'https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=30&page=1&tipo=noticia';
 
-const colors = {
+// CONTEXTO DO TEMA
+const ThemeContext = createContext(null);
+
+// CORES DO MODO CLARO
+const lightColors = {
   navy: '#102A43',
   blue: '#1769AA',
   blueLight: '#EAF2F9',
@@ -42,250 +53,314 @@ const colors = {
   border: '#D9E2EC',
   red: '#C0392B',
   green: '#16845B',
+  cardBorder: '#E6EDF4',
+  inputBackground: '#FFFFFF',
 };
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
+// CORES DO MODO ESCURO
+const darkColors = {
+  navy: '#0B1724',
+  blue: '#65A9F3',
+  blueLight: '#203A55',
+  background: '#101B2A',
+  white: '#18283A',
+  text: '#E6EEF7',
+  muted: '#A9B8C8',
+  border: '#2D4055',
+  red: '#FF7777',
+  green: '#55D6A0',
+  cardBorder: '#2D4055',
+  inputBackground: '#18283A',
+};
 
-  page: {
-    flex: 1,
-    paddingHorizontal: 18,
-    paddingTop: 18,
-  },
+// ESTILOS DINÂMICOS
+function createStyles(colors) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
 
-  header: {
-    backgroundColor: colors.navy,
-    paddingHorizontal: 22,
-    paddingTop: 22,
-    paddingBottom: 24,
-    borderBottomLeftRadius: 22,
-    borderBottomRightRadius: 22,
-  },
+    page: {
+      flex: 1,
+      paddingHorizontal: 18,
+      paddingTop: 18,
+    },
 
-  headerTitle: {
-    fontSize: 27,
-    fontWeight: '800',
-    color: colors.white,
-  },
+    header: {
+      backgroundColor: colors.navy,
+      paddingHorizontal: 22,
+      paddingTop: 22,
+      paddingBottom: 24,
+      borderBottomLeftRadius: 22,
+      borderBottomRightRadius: 22,
+    },
 
-  headerSubtitle: {
-    fontSize: 11,
-    color: '#C9D9E8',
-    letterSpacing: 1.5,
-    marginTop: 5,
-    fontWeight: '700',
-  },
+    headerTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
 
-  content: {
-    paddingHorizontal: 18,
-    paddingTop: 20,
-  },
+    headerTitle: {
+      fontSize: 27,
+      fontWeight: '800',
+      color: '#FFFFFF',
+    },
 
-  sectionTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.navy,
-    marginBottom: 6,
-  },
+    themeToggle: {
+      width: 42,
+      height: 42,
+      borderRadius: 13,
+      backgroundColor: 'rgba(255,255,255,0.15)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
 
-  muted: {
-    color: colors.muted,
-    fontSize: 13,
-    lineHeight: 20,
-  },
+    themeToggleText: {
+      fontSize: 21,
+      color: '#FFFFFF',
+    },
 
-  body: {
-    color: colors.text,
-    fontSize: 15,
-    lineHeight: 23,
-  },
+    headerSubtitle: {
+      fontSize: 11,
+      color: '#C9D9E8',
+      letterSpacing: 1.5,
+      marginTop: 9,
+      fontWeight: '700',
+    },
 
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 17,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#E6EDF4',
-    elevation: 2,
-    shadowColor: '#102A43',
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-  },
+    content: {
+      paddingHorizontal: 18,
+      paddingTop: 20,
+    },
 
-  tag: {
-    color: colors.blue,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginBottom: 9,
-  },
+    sectionTitle: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: colors.text,
+      marginBottom: 6,
+    },
 
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.navy,
-    lineHeight: 24,
-    marginBottom: 8,
-  },
+    muted: {
+      color: colors.muted,
+      fontSize: 13,
+      lineHeight: 20,
+    },
 
-  input: {
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 11,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 14,
-    color: colors.text,
-    marginBottom: 14,
-  },
+    body: {
+      color: colors.text,
+      fontSize: 15,
+      lineHeight: 23,
+    },
 
-  search: {
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 13,
-    paddingHorizontal: 15,
-    paddingVertical: 13,
-    fontSize: 14,
-    marginTop: 16,
-    marginBottom: 14,
-    color: colors.text,
-  },
+    card: {
+      backgroundColor: colors.white,
+      borderRadius: 16,
+      padding: 17,
+      marginBottom: 14,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      elevation: 2,
+      shadowColor: '#000000',
+      shadowOpacity: 0.06,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 3 },
+    },
 
-  button: {
-    backgroundColor: colors.blue,
-    paddingVertical: 13,
-    paddingHorizontal: 16,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 9,
-    minHeight: 45,
-  },
+    tag: {
+      color: colors.blue,
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 1,
+      marginBottom: 9,
+    },
 
-  buttonSecondary: {
-    backgroundColor: colors.blueLight,
-  },
+    cardTitle: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: colors.text,
+      lineHeight: 24,
+      marginBottom: 8,
+    },
 
-  buttonDanger: {
-    backgroundColor: colors.red,
-  },
+    input: {
+      backgroundColor: colors.inputBackground,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 11,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 14,
+      color: colors.text,
+      marginBottom: 14,
+    },
 
-  buttonDisabled: {
-    opacity: 0.55,
-  },
+    search: {
+      backgroundColor: colors.inputBackground,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 13,
+      paddingHorizontal: 15,
+      paddingVertical: 13,
+      fontSize: 14,
+      marginTop: 16,
+      marginBottom: 14,
+      color: colors.text,
+    },
 
-  buttonText: {
-    color: colors.white,
-    fontSize: 14,
-    fontWeight: '800',
-  },
+    button: {
+      backgroundColor: colors.blue,
+      paddingVertical: 13,
+      paddingHorizontal: 16,
+      borderRadius: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 9,
+      minHeight: 45,
+    },
 
-  buttonTextSecondary: {
-    color: colors.blue,
-  },
+    buttonSecondary: {
+      backgroundColor: colors.blueLight,
+    },
 
-  nav: {
-    flexDirection: 'row',
-    backgroundColor: colors.white,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    justifyContent: 'space-around',
-  },
+    buttonDanger: {
+      backgroundColor: colors.red,
+    },
 
-  navItem: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingVertical: 5,
-  },
+    buttonDisabled: {
+      opacity: 0.55,
+    },
 
-  navIcon: {
-    fontSize: 19,
-    marginBottom: 3,
-    color: colors.muted,
-  },
+    buttonText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontWeight: '800',
+    },
 
-  navText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.muted,
-  },
+    buttonTextSecondary: {
+      color: colors.blue,
+    },
 
-  navActive: {
-    color: colors.blue,
-  },
+    nav: {
+      flexDirection: 'row',
+      backgroundColor: colors.white,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingVertical: 10,
+      paddingHorizontal: 8,
+      justifyContent: 'space-around',
+    },
 
-  empty: {
-    alignItems: 'center',
-    padding: 30,
-  },
+    navItem: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      flex: 1,
+      paddingVertical: 5,
+    },
 
-  emptyIcon: {
-    fontSize: 34,
-    color: colors.blue,
-    marginBottom: 12,
-  },
+    navIcon: {
+      fontSize: 19,
+      marginBottom: 3,
+      color: colors.muted,
+    },
 
-  emptyText: {
-    color: colors.muted,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
+    navText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.muted,
+    },
 
-  coordinateBox: {
-    backgroundColor: colors.blueLight,
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 12,
-  },
+    navActive: {
+      color: colors.blue,
+    },
 
-  label: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: colors.text,
-    marginBottom: 7,
-  },
+    empty: {
+      alignItems: 'center',
+      padding: 30,
+    },
 
-  modalBackground: {
-    flex: 1,
-    backgroundColor: 'rgba(16,42,67,0.60)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 18,
-  },
+    emptyIcon: {
+      fontSize: 34,
+      color: colors.blue,
+      marginBottom: 12,
+    },
 
-  modalCard: {
-    backgroundColor: colors.white,
-    borderRadius: 18,
-    padding: 21,
-    width: '100%',
-    maxWidth: 480,
-    maxHeight: '90%',
-  },
+    emptyText: {
+      color: colors.muted,
+      textAlign: 'center',
+      lineHeight: 22,
+    },
 
-  formTitle: {
-    fontSize: 21,
-    fontWeight: '800',
-    color: colors.navy,
-    marginBottom: 16,
-  },
+    coordinateBox: {
+      backgroundColor: colors.blueLight,
+      borderRadius: 10,
+      padding: 12,
+      marginTop: 12,
+    },
 
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: 13,
-  },
-});
+    label: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: colors.text,
+      marginBottom: 7,
+    },
 
+    modalBackground: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.65)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 18,
+    },
+
+    modalCard: {
+      backgroundColor: colors.white,
+      borderRadius: 18,
+      padding: 21,
+      width: '100%',
+      maxWidth: 480,
+      maxHeight: '90%',
+    },
+
+    formTitle: {
+      fontSize: 21,
+      fontWeight: '800',
+      color: colors.text,
+      marginBottom: 16,
+    },
+
+    divider: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginVertical: 13,
+    },
+  });
+}
+
+// HOOK PARA ACESSAR O TEMA
+function useAppTheme() {
+  const theme = useContext(ThemeContext);
+
+  const darkMode = theme?.darkMode || false;
+  const setDarkMode = theme?.setDarkMode;
+
+  const colors = darkMode ? darkColors : lightColors;
+
+  const styles = useMemo(
+    () => createStyles(colors),
+    [darkMode]
+  );
+
+  return {
+    darkMode,
+    setDarkMode,
+    colors,
+    styles,
+  };
+}
+
+// BOTÃO PADRÃO
 function Button({
   title,
   onPress,
@@ -293,6 +368,8 @@ function Button({
   danger = false,
   disabled = false,
 }) {
+  const { styles } = useAppTheme();
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -317,16 +394,42 @@ function Button({
   );
 }
 
+// CABEÇALHO COM BOTÃO DE TEMA
 function Header({ subtitle }) {
+  const { darkMode, setDarkMode, styles } = useAppTheme();
+
   return (
     <View style={styles.header}>
-      <Text style={styles.headerTitle}>IBGE News</Text>
-      <Text style={styles.headerSubtitle}>{subtitle}</Text>
+      <View style={styles.headerTop}>
+        <Text style={styles.headerTitle}>
+          IBGE News
+        </Text>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            darkMode ? 'Ativar modo claro' : 'Ativar modo escuro'
+          }
+          style={styles.themeToggle}
+          onPress={() => setDarkMode(previous => !previous)}
+        >
+          <Text style={styles.themeToggleText}>
+            {darkMode ? '☀️' : '🌙'}
+          </Text>
+        </Pressable>
+      </View>
+
+      <Text style={styles.headerSubtitle}>
+        {subtitle}
+      </Text>
     </View>
   );
 }
 
+// NAVEGAÇÃO INFERIOR
 function BottomNav({ navigation, active }) {
+  const { styles } = useAppTheme();
+
   const tabs = [
     { name: 'Notícias', label: 'Início', icon: '⌂' },
     { name: 'Registros', label: 'Salvos', icon: '▣' },
@@ -368,20 +471,28 @@ function BottomNav({ navigation, active }) {
   );
 }
 
+// ESTRUTURA PADRÃO DAS TELAS
 function ScreenLayout({ navigation, active, children }) {
+  const { styles } = useAppTheme();
+
   return (
     <View style={styles.screen}>
       <View style={{ flex: 1 }}>
         {children}
       </View>
 
-      <BottomNav navigation={navigation} active={active} />
+      <BottomNav
+        navigation={navigation}
+        active={active}
+      />
     </View>
   );
 }
 
 // TELA DE NOTÍCIAS
 function NewsScreen({ navigation }) {
+  const { styles, colors } = useAppTheme();
+
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -494,7 +605,9 @@ function NewsScreen({ navigation }) {
                 })
               }
             >
-              <Text style={styles.tag}>NOTÍCIA IBGE</Text>
+              <Text style={styles.tag}>
+                NOTÍCIA IBGE
+              </Text>
 
               <Text style={styles.cardTitle}>
                 {item.titulo}
@@ -530,6 +643,8 @@ function NewsScreen({ navigation }) {
 
 // TELA DE DETALHES
 function DetailsScreen({ route, navigation }) {
+  const { styles } = useAppTheme();
+
   const noticia = route.params.noticia;
 
   const openNews = async () => {
@@ -553,7 +668,9 @@ function DetailsScreen({ route, navigation }) {
         contentContainerStyle={{ paddingBottom: 25 }}
       >
         <View style={styles.card}>
-          <Text style={styles.tag}>PUBLICAÇÃO IBGE</Text>
+          <Text style={styles.tag}>
+            PUBLICAÇÃO IBGE
+          </Text>
 
           <Text style={styles.sectionTitle}>
             {noticia.titulo}
@@ -595,6 +712,8 @@ function DetailsScreen({ route, navigation }) {
 
 // TELA DE LOCALIZAÇÃO
 function LocationScreen({ route, navigation }) {
+  const { styles, colors } = useAppTheme();
+
   const noticia = route.params?.noticia;
 
   const [coords, setCoords] = useState(null);
@@ -719,7 +838,9 @@ function LocationScreen({ route, navigation }) {
 
         {noticia ? (
           <View style={styles.card}>
-            <Text style={styles.tag}>NOTÍCIA SELECIONADA</Text>
+            <Text style={styles.tag}>
+              NOTÍCIA SELECIONADA
+            </Text>
 
             <Text style={styles.cardTitle}>
               {noticia.titulo}
@@ -770,11 +891,13 @@ function LocationScreen({ route, navigation }) {
 
 // TELA DE REGISTROS
 function RecordsScreen({ navigation }) {
+  const { styles, colors } = useAppTheme();
+
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Estados dos filtros
+  // FILTROS
   const [searchTitle, setSearchTitle] = useState('');
   const [searchDate, setSearchDate] = useState('');
 
@@ -812,7 +935,7 @@ function RecordsScreen({ navigation }) {
     }, [])
   );
 
-  // Aplica os filtros de título e data
+  // APLICA OS FILTROS
   const filteredRecords = records.filter(record => {
     const titleMatches = (record.titulo || '')
       .toLowerCase()
@@ -893,7 +1016,7 @@ function RecordsScreen({ navigation }) {
     }
   };
 
-  // Abre a confirmação de exclusão
+  // ABRIR CONFIRMAÇÃO DE EXCLUSÃO
   const deleteRecord = record => {
     setDeleteError('');
     setDeleting(record);
@@ -952,7 +1075,6 @@ function RecordsScreen({ navigation }) {
             Gerencie suas notícias e localizações registradas.
           </Text>
 
-          {/* FILTRO PELO TÍTULO */}
           <TextInput
             style={styles.search}
             placeholder="Pesquisar pelo título..."
@@ -961,7 +1083,6 @@ function RecordsScreen({ navigation }) {
             onChangeText={setSearchTitle}
           />
 
-          {/* FILTRO PELA DATA */}
           <TextInput
             style={styles.search}
             placeholder="Filtrar pela data de publicação..."
@@ -1105,6 +1226,7 @@ function RecordsScreen({ navigation }) {
                 updateField('titulo', value)
               }
               placeholder="Título"
+              placeholderTextColor={colors.muted}
             />
 
             <Text style={styles.label}>
@@ -1132,7 +1254,9 @@ function RecordsScreen({ navigation }) {
               }
             />
 
-            <Text style={styles.label}>Latitude</Text>
+            <Text style={styles.label}>
+              Latitude
+            </Text>
 
             <TextInput
               style={styles.input}
@@ -1143,7 +1267,9 @@ function RecordsScreen({ navigation }) {
               }
             />
 
-            <Text style={styles.label}>Longitude</Text>
+            <Text style={styles.label}>
+              Longitude
+            </Text>
 
             <TextInput
               style={styles.input}
@@ -1226,37 +1352,48 @@ function RecordsScreen({ navigation }) {
 
 // APLICATIVO E NAVEGAÇÃO
 export default function App() {
+  const [darkMode, setDarkMode] = useState(false);
+
+  const colors = darkMode ? darkColors : lightColors;
+
   return (
-    <NavigationContainer>
-      <Stack.Navigator
-        initialRouteName="Notícias"
-        screenOptions={{
-          headerShown: false,
-          contentStyle: {
-            backgroundColor: colors.background,
-          },
-        }}
-      >
-        <Stack.Screen
-          name="Notícias"
-          component={NewsScreen}
-        />
+    <ThemeContext.Provider
+      value={{
+        darkMode,
+        setDarkMode,
+      }}
+    >
+      <NavigationContainer>
+        <Stack.Navigator
+          initialRouteName="Notícias"
+          screenOptions={{
+            headerShown: false,
+            contentStyle: {
+              backgroundColor: colors.background,
+            },
+          }}
+        >
+          <Stack.Screen
+            name="Notícias"
+            component={NewsScreen}
+          />
 
-        <Stack.Screen
-          name="Detalhes"
-          component={DetailsScreen}
-        />
+          <Stack.Screen
+            name="Detalhes"
+            component={DetailsScreen}
+          />
 
-        <Stack.Screen
-          name="Localização"
-          component={LocationScreen}
-        />
+          <Stack.Screen
+            name="Localização"
+            component={LocationScreen}
+          />
 
-        <Stack.Screen
-          name="Registros"
-          component={RecordsScreen}
-        />
-      </Stack.Navigator>
-    </NavigationContainer>
+          <Stack.Screen
+            name="Registros"
+            component={RecordsScreen}
+          />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </ThemeContext.Provider>
   );
 }
