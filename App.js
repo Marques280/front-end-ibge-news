@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState, useCallback } from 'react';
 
 import {
@@ -13,7 +12,6 @@ import {
   Linking,
   Modal,
   RefreshControl,
-  Platform,
 } from 'react-native';
 
 import {
@@ -28,7 +26,6 @@ import * as Location from 'expo-location';
 import { API_URL } from './src/config';
 
 const Stack = createNativeStackNavigator();
-
 const API = API_URL;
 
 const IBGE_URL =
@@ -777,6 +774,10 @@ function RecordsScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // Estados dos filtros
+  const [searchTitle, setSearchTitle] = useState('');
+  const [searchDate, setSearchDate] = useState('');
+
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -811,6 +812,19 @@ function RecordsScreen({ navigation }) {
     }, [])
   );
 
+  // Aplica os filtros de título e data
+  const filteredRecords = records.filter(record => {
+    const titleMatches = (record.titulo || '')
+      .toLowerCase()
+      .includes(searchTitle.toLowerCase().trim());
+
+    const dateMatches = (record.data_publicacao || '')
+      .toLowerCase()
+      .includes(searchDate.toLowerCase().trim());
+
+    return titleMatches && dateMatches;
+  });
+
   const updateField = (field, value) => {
     setEditing(previous => ({
       ...previous,
@@ -818,6 +832,7 @@ function RecordsScreen({ navigation }) {
     }));
   };
 
+  // EDITAR REGISTRO
   const saveEdit = async () => {
     if (!editing || !editing.titulo.trim()) {
       return;
@@ -837,6 +852,7 @@ function RecordsScreen({ navigation }) {
       longitude < -180 ||
       longitude > 180
     ) {
+      setError('Confira os dados informados antes de salvar.');
       return;
     }
 
@@ -883,7 +899,7 @@ function RecordsScreen({ navigation }) {
     setDeleting(record);
   };
 
-  // Exclui o registro diretamente no backend
+  // EXCLUIR REGISTRO
   const confirmDelete = async () => {
     if (!deleting || deletingLoading) return;
 
@@ -935,6 +951,43 @@ function RecordsScreen({ navigation }) {
           <Text style={styles.muted}>
             Gerencie suas notícias e localizações registradas.
           </Text>
+
+          {/* FILTRO PELO TÍTULO */}
+          <TextInput
+            style={styles.search}
+            placeholder="Pesquisar pelo título..."
+            placeholderTextColor={colors.muted}
+            value={searchTitle}
+            onChangeText={setSearchTitle}
+          />
+
+          {/* FILTRO PELA DATA */}
+          <TextInput
+            style={styles.search}
+            placeholder="Filtrar pela data de publicação..."
+            placeholderTextColor={colors.muted}
+            value={searchDate}
+            onChangeText={setSearchDate}
+          />
+
+          {(searchTitle || searchDate) && (
+            <Pressable
+              onPress={() => {
+                setSearchTitle('');
+                setSearchDate('');
+              }}
+              style={{ marginBottom: 12 }}
+            >
+              <Text
+                style={{
+                  color: colors.blue,
+                  fontWeight: '800',
+                }}
+              >
+                Limpar filtros
+              </Text>
+            </Pressable>
+          )}
         </View>
 
         {loading ? (
@@ -954,7 +1007,7 @@ function RecordsScreen({ navigation }) {
           </View>
         ) : (
           <FlatList
-            data={records}
+            data={filteredRecords}
             keyExtractor={item => String(item.id)}
             contentContainerStyle={{
               paddingHorizontal: 18,
@@ -965,9 +1018,9 @@ function RecordsScreen({ navigation }) {
                 <Text style={styles.emptyIcon}>▣</Text>
 
                 <Text style={styles.emptyText}>
-                  Você ainda não possui notícias salvas.
-                  {'\n'}
-                  Explore as notícias e registre sua primeira localização!
+                  {records.length === 0
+                    ? 'Você ainda não possui notícias salvas. Explore as notícias e registre sua primeira localização!'
+                    : 'Nenhum registro encontrado com esses filtros.'}
                 </Text>
               </View>
             }
