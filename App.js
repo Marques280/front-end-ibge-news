@@ -1,3 +1,4 @@
+
 import React, {
   useEffect,
   useState,
@@ -31,13 +32,18 @@ import * as Location from 'expo-location';
 import { API_URL } from './src/config';
 
 const Stack = createNativeStackNavigator();
-
 const API = API_URL;
 
 const IBGE_URL =
   'https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=30&page=1&tipo=noticia';
 
-// CATEGORIAS DAS NOTICIAS
+const LOCALIDADES_URL =
+  'https://servicodados.ibge.gov.br/api/v1/localidades';
+
+const POPULATION_URL =
+  'https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos/-1/variaveis/9324?localidades=N1[all]';
+
+// CATEGORIAS DAS NOTÍCIAS
 function getNewsCategory(item) {
   const editorial = Array.isArray(item.editorias)
     ? item.editorias.join(' ')
@@ -402,7 +408,6 @@ function createStyles(colors) {
       marginVertical: 13,
     },
 
-    // ESTILOS DA TELA DE PERFIL
     profileHero: {
       alignItems: 'center',
       backgroundColor: colors.navy,
@@ -463,7 +468,7 @@ function createStyles(colors) {
   });
 }
 
-// HOOK PARA ACESSAR O TEMA
+// HOOK DO TEMA
 function useAppTheme() {
   const theme = useContext(ThemeContext);
 
@@ -519,16 +524,14 @@ function Button({
   );
 }
 
-// CABEÇALHO COM BOTÃO DE TEMA
+// CABEÇALHO
 function Header({ subtitle }) {
   const { darkMode, setDarkMode, styles } = useAppTheme();
 
   return (
     <View style={styles.header}>
       <View style={styles.headerTop}>
-        <Text style={styles.headerTitle}>
-          IBGE News
-        </Text>
+        <Text style={styles.headerTitle}>IBGE News</Text>
 
         <Pressable
           accessibilityRole="button"
@@ -544,9 +547,7 @@ function Header({ subtitle }) {
         </Pressable>
       </View>
 
-      <Text style={styles.headerSubtitle}>
-        {subtitle}
-      </Text>
+      <Text style={styles.headerSubtitle}>{subtitle}</Text>
     </View>
   );
 }
@@ -597,7 +598,7 @@ function BottomNav({ navigation, active }) {
   );
 }
 
-// ESTRUTURA PADRÃO DAS TELAS
+// ESTRUTURA DAS TELAS
 function ScreenLayout({ navigation, active, children }) {
   const { styles } = useAppTheme();
 
@@ -607,15 +608,12 @@ function ScreenLayout({ navigation, active, children }) {
         {children}
       </View>
 
-      <BottomNav
-        navigation={navigation}
-        active={active}
-      />
+      <BottomNav navigation={navigation} active={active} />
     </View>
   );
 }
-// TELA DE NOTÍCIAS
 
+// TELA INICIAL
 function NewsScreen({ navigation }) {
   const { styles, colors } = useAppTheme();
 
@@ -625,6 +623,20 @@ function NewsScreen({ navigation }) {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Todas');
+
+  const [activeModal, setActiveModal] = useState('');
+  const [regions, setRegions] = useState([]);
+  const [states, setStates] = useState([]);
+  const [municipalities, setMunicipalities] = useState([]);
+  const [selectedRegion, setSelectedRegion] = useState(null);
+  const [selectedState, setSelectedState] = useState(null);
+
+  const [population, setPopulation] = useState(null);
+  const [populationYear, setPopulationYear] = useState('');
+  const [geoLoading, setGeoLoading] = useState(true);
+  const [geoError, setGeoError] = useState('');
+
+  const [curiosityIndex, setCuriosityIndex] = useState(0);
 
   const loadNews = async (refresh = false) => {
     if (refresh) {
@@ -653,8 +665,62 @@ function NewsScreen({ navigation }) {
     }
   };
 
+  const loadBrazilData = async () => {
+    setGeoLoading(true);
+    setGeoError('');
+
+    try {
+      const responses = await Promise.all([
+        fetch(`${LOCALIDADES_URL}/regioes`),
+        fetch(`${LOCALIDADES_URL}/estados`),
+        fetch(`${LOCALIDADES_URL}/municipios`),
+        fetch(POPULATION_URL),
+      ]);
+
+      if (responses.some(response => !response.ok)) {
+        throw new Error('Não foi possível carregar os dados do Brasil.');
+      }
+
+      const [
+        regionsData,
+        statesData,
+        municipalitiesData,
+        populationData,
+      ] = await Promise.all(
+        responses.map(response => response.json())
+      );
+
+      setRegions(Array.isArray(regionsData) ? regionsData : []);
+      setStates(Array.isArray(statesData) ? statesData : []);
+      setMunicipalities(
+        Array.isArray(municipalitiesData) ? municipalitiesData : []
+      );
+
+      const populationSeries =
+        populationData?.[0]?.resultados?.[0]?.series?.[0]?.serie;
+
+      if (populationSeries) {
+        const years = Object.keys(populationSeries)
+          .filter(year => /^\d{4}$/.test(year))
+          .sort();
+
+        const latestYear = years[years.length - 1];
+
+        if (latestYear) {
+          setPopulation(populationSeries[latestYear]);
+          setPopulationYear(latestYear);
+        }
+      }
+    } catch (e) {
+      setGeoError(e.message);
+    } finally {
+      setGeoLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadNews();
+    loadBrazilData();
   }, []);
 
   const filteredItems = items.filter(item => {
@@ -670,7 +736,6 @@ function NewsScreen({ navigation }) {
   });
 
   const featuredNews = filteredItems[0];
-  const remainingNews = filteredItems.slice(1);
 
   const openDetails = item => {
     navigation.navigate('Detalhes', {
@@ -678,13 +743,116 @@ function NewsScreen({ navigation }) {
     });
   };
 
-  const HomeSectionTitle = ({ title, subtitle }) => (
+  const formatNumber = value => {
+    if (value === null || value === undefined || value === '') {
+      return 'Não disponível';
+    }
+
+    return Number(value).toLocaleString('pt-BR');
+  };
+
+  const openCategory = category => {
+    setSelectedCategory(category);
+    setSearch('');
+  };
+
+  const selectedRegionStates = states.filter(state =>
+    selectedRegion &&
+    String(state.regiao?.id) === String(selectedRegion.id)
+  );
+
+  const selectedStateMunicipalities = municipalities.filter(
+    municipality =>
+      selectedState &&
+      String(municipality.microrregiao?.mesorregiao?.UF?.id) ===
+        String(selectedState.id)
+  );
+
+  const curiosities = [
+    {
+      icon: '🌎',
+      title: 'Um país dividido em regiões',
+      text: `O Brasil possui ${regions.length || 5} grandes regiões geográficas: Norte, Nordeste, Centro-Oeste, Sudeste e Sul.`,
+      source: 'IBGE — Divisão Regional do Brasil',
+    },
+    {
+      icon: '🏛️',
+      title: 'Unidades da Federação',
+      text: `O Brasil possui ${states.length || 27} unidades da Federação, incluindo os 26 estados e o Distrito Federal.`,
+      source: 'IBGE — API de Localidades',
+    },
+    {
+      icon: '🏙️',
+      title: 'Milhares de municípios',
+      text: `A base de localidades do IBGE reúne ${formatNumber(municipalities.length)} municípios brasileiros.`,
+      source: 'IBGE — API de Localidades',
+    },
+  ];
+
+  const currentCuriosity =
+    curiosities[curiosityIndex % curiosities.length];
+
+  const openRegion = region => {
+    setSelectedRegion(region);
+    setSelectedState(null);
+  };
+
+  const openState = state => {
+    setSelectedState(state);
+  };
+
+  const closeModal = () => {
+    setActiveModal('');
+    setSelectedRegion(null);
+    setSelectedState(null);
+  };
+
+  const SectionTitle = ({ title, subtitle }) => (
     <View style={{ marginBottom: 14 }}>
       <Text style={styles.sectionTitle}>{title}</Text>
-      {subtitle ? (
+      {!!subtitle && (
         <Text style={styles.muted}>{subtitle}</Text>
-      ) : null}
+      )}
     </View>
+  );
+
+  const ActionCard = ({
+    icon,
+    title,
+    description,
+    action,
+    label = 'Explorar',
+  }) => (
+    <Pressable
+      onPress={action}
+      style={[
+        styles.card,
+        {
+          flex: 1,
+          minWidth: '46%',
+          marginRight: 6,
+          marginBottom: 10,
+        },
+      ]}
+    >
+      <Text style={{ fontSize: 27, marginBottom: 10 }}>
+        {icon}
+      </Text>
+
+      <Text style={styles.cardTitle}>{title}</Text>
+      <Text style={styles.muted}>{description}</Text>
+
+      <Text
+        style={{
+          color: colors.blue,
+          fontWeight: '900',
+          marginTop: 13,
+          fontSize: 12,
+        }}
+      >
+        {label} →
+      </Text>
+    </Pressable>
   );
 
   return (
@@ -692,7 +860,7 @@ function NewsScreen({ navigation }) {
       <Header subtitle="INFORMAÇÃO OFICIAL PARA ENTENDER O BRASIL" />
 
       <FlatList
-        data={remainingNews}
+        data={filteredItems}
         keyExtractor={item => String(item.id)}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -704,7 +872,10 @@ function NewsScreen({ navigation }) {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => loadNews(true)}
+            onRefresh={() => {
+              loadNews(true);
+              loadBrazilData();
+            }}
             colors={[colors.blue]}
           />
         }
@@ -716,14 +887,14 @@ function NewsScreen({ navigation }) {
                 backgroundColor: colors.navy,
                 borderRadius: 20,
                 padding: 22,
-                marginBottom: 25,
+                marginBottom: 26,
               }}
             >
               <Text
                 style={{
                   color: '#8FC5FA',
                   fontSize: 11,
-                  fontWeight: '800',
+                  fontWeight: '900',
                   letterSpacing: 1.5,
                   marginBottom: 12,
                 }}
@@ -734,76 +905,65 @@ function NewsScreen({ navigation }) {
               <Text
                 style={{
                   color: '#FFFFFF',
-                  fontSize: 25,
+                  fontSize: 26,
                   fontWeight: '900',
-                  lineHeight: 33,
+                  lineHeight: 34,
                   marginBottom: 10,
                 }}
               >
-                Conheça melhor o país por meio de informações oficiais.
+                Muito além das notícias.
               </Text>
 
               <Text
                 style={{
                   color: '#D5E4F2',
                   fontSize: 14,
-                  lineHeight: 22,
+                  lineHeight: 23,
                 }}
               >
-                Notícias, indicadores e curiosidades para você
-                entender o que acontece no Brasil.
+                Explore dados, conheça as regiões brasileiras e
+                descubra informações que ajudam a entender o nosso país.
               </Text>
 
-              <View
+              <Pressable
+                onPress={() => setActiveModal('descubra')}
                 style={{
                   alignSelf: 'flex-start',
                   backgroundColor: colors.blue,
-                  paddingHorizontal: 14,
-                  paddingVertical: 9,
-                  borderRadius: 9,
+                  paddingHorizontal: 16,
+                  paddingVertical: 11,
+                  borderRadius: 10,
                   marginTop: 18,
                 }}
               >
                 <Text
                   style={{
                     color: '#FFFFFF',
-                    fontWeight: '800',
+                    fontWeight: '900',
                     fontSize: 12,
                   }}
                 >
-                  Informação que aproxima você do Brasil
+                  Conhecer o Brasil →
                 </Text>
-              </View>
+              </Pressable>
             </View>
 
             {/* DESTAQUE */}
-            <HomeSectionTitle
+            <SectionTitle
               title="Em destaque"
-              subtitle="Uma publicação recente para você acompanhar."
+              subtitle="Uma publicação recente para acompanhar."
             />
 
             {loading ? (
-              <View
-                style={[
-                  styles.card,
-                  {
-                    alignItems: 'center',
-                    paddingVertical: 25,
-                  },
-                ]}
-              >
-                <ActivityIndicator
-                  color={colors.blue}
-                  size="large"
-                />
-                <Text style={[styles.muted, { marginTop: 12 }]}>
-                  Buscando notícias do IBGE...
+              <View style={[styles.card, { alignItems: 'center' }]}>
+                <ActivityIndicator color={colors.blue} />
+                <Text style={[styles.muted, { marginTop: 10 }]}>
+                  Buscando notícias...
                 </Text>
               </View>
             ) : error ? (
               <View style={styles.card}>
                 <Text style={styles.body}>{error}</Text>
-
                 <Button
                   title="Tentar novamente"
                   onPress={() => loadNews()}
@@ -812,24 +972,16 @@ function NewsScreen({ navigation }) {
             ) : featuredNews ? (
               <Pressable
                 onPress={() => openDetails(featuredNews)}
-                style={{
-                  backgroundColor: colors.white,
-                  borderRadius: 18,
-                  padding: 19,
-                  marginBottom: 27,
-                  borderWidth: 1,
-                  borderColor: colors.cardBorder,
-                  borderLeftWidth: 5,
-                  borderLeftColor: colors.blue,
-                  elevation: 2,
-                  shadowColor: '#000000',
-                  shadowOpacity: 0.06,
-                  shadowRadius: 8,
-                  shadowOffset: { width: 0, height: 3 },
-                }}
+                style={[
+                  styles.card,
+                  {
+                    borderLeftWidth: 5,
+                    borderLeftColor: colors.blue,
+                  },
+                ]}
               >
                 <Text style={styles.tag}>
-                  ✦  PUBLICAÇÃO EM DESTAQUE
+                  ✦ PUBLICAÇÃO EM DESTAQUE
                 </Text>
 
                 <Text style={styles.cardTitle}>
@@ -841,38 +993,247 @@ function NewsScreen({ navigation }) {
                 </Text>
 
                 <Text
-                  style={[
-                    styles.body,
-                    { marginTop: 12 },
-                  ]}
+                  style={[styles.body, { marginTop: 12 }]}
                   numberOfLines={4}
                 >
-                  {featuredNews.introducao || 'Consulte os detalhes desta publicação.'}
+                  {featuredNews.introducao || ''}
                 </Text>
 
                 <Text
                   style={{
                     color: colors.blue,
                     fontWeight: '900',
-                    marginTop: 16,
+                    marginTop: 14,
                   }}
                 >
-                  Ler publicação completa →
+                  Ler notícia completa →
                 </Text>
               </Pressable>
             ) : null}
 
-            {/* EXPLORAR ASSUNTOS */}
-            <HomeSectionTitle
-              title="Explore por assunto"
-              subtitle="Encontre informações sobre diferentes áreas do Brasil."
+            {/* DESCUBRA O BRASIL */}
+            <View style={{ marginTop: 15 }}>
+              <SectionTitle
+                title="Descubra o Brasil"
+                subtitle="Explore o território brasileiro por regiões e estados."
+              />
+
+              <ActionCard
+                icon="🗺️"
+                title="Regiões e estados"
+                description="Conheça as cinco regiões e suas unidades da Federação."
+                action={() => setActiveModal('descubra')}
+                label="Ver regiões"
+              />
+            </View>
+
+            {/* INDICADORES */}
+            <SectionTitle
+              title="Brasil em números"
+              subtitle="Consulte informações oficiais sobre o país."
+            />
+
+            <View
+              style={{
+                backgroundColor: colors.white,
+                borderRadius: 17,
+                padding: 18,
+                marginBottom: 12,
+                borderWidth: 1,
+                borderColor: colors.cardBorder,
+              }}
+            >
+              <Text style={styles.tag}>
+                👥 POPULAÇÃO ESTIMADA
+              </Text>
+
+              {geoLoading ? (
+                <ActivityIndicator
+                  color={colors.blue}
+                  style={{ marginVertical: 12 }}
+                />
+              ) : (
+                <Text
+                  style={{
+                    color: colors.text,
+                    fontSize: 29,
+                    fontWeight: '900',
+                    marginVertical: 8,
+                  }}
+                >
+                  {population
+                    ? formatNumber(population)
+                    : 'Indisponível'}
+                </Text>
+              )}
+
+              <Text style={styles.muted}>
+                {populationYear
+                  ? `Estimativa referente a ${populationYear}.`
+                  : 'Estimativa populacional consultada na API do IBGE.'}
+              </Text>
+
+              <View style={styles.divider} />
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 23,
+                      fontWeight: '900',
+                      color: colors.blue,
+                    }}
+                  >
+                    {geoLoading ? '—' : regions.length}
+                  </Text>
+                  <Text style={styles.muted}>Regiões</Text>
+                </View>
+
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 23,
+                      fontWeight: '900',
+                      color: colors.blue,
+                    }}
+                  >
+                    {geoLoading ? '—' : states.length}
+                  </Text>
+                  <Text style={styles.muted}>UFs</Text>
+                </View>
+
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 23,
+                      fontWeight: '900',
+                      color: colors.blue,
+                    }}
+                  >
+                    {geoLoading
+                      ? '—'
+                      : formatNumber(municipalities.length)}
+                  </Text>
+                  <Text style={styles.muted}>Municípios</Text>
+                </View>
+              </View>
+
+              {!!geoError && (
+                <Text
+                  style={{
+                    color: colors.red,
+                    marginTop: 12,
+                    fontSize: 12,
+                  }}
+                >
+                  {geoError}
+                </Text>
+              )}
+
+              <Button
+                title="Explorar indicadores"
+                secondary
+                onPress={() => setActiveModal('indicadores')}
+              />
+            </View>
+
+            {/* CURIOSIDADES */}
+            <SectionTitle
+              title="Você sabia?"
+              subtitle="Descubra fatos sobre a organização do Brasil."
+            />
+
+            <View
+              style={{
+                backgroundColor: colors.blueLight,
+                borderRadius: 17,
+                padding: 19,
+                marginBottom: 26,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              <Text style={{ fontSize: 29, marginBottom: 12 }}>
+                {currentCuriosity.icon}
+              </Text>
+
+              <Text
+                style={{
+                  fontSize: 18,
+                  color: colors.text,
+                  fontWeight: '900',
+                  marginBottom: 8,
+                }}
+              >
+                {currentCuriosity.title}
+              </Text>
+
+              <Text style={styles.body}>
+                {currentCuriosity.text}
+              </Text>
+
+              <Text
+                style={[
+                  styles.muted,
+                  { marginTop: 12, fontSize: 11 },
+                ]}
+              >
+                Fonte: {currentCuriosity.source}
+              </Text>
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginTop: 16,
+                }}
+              >
+                <Text style={styles.muted}>
+                  {curiosityIndex + 1} de {curiosities.length}
+                </Text>
+
+                <Pressable
+                  onPress={() =>
+                    setCuriosityIndex(
+                      previous => (previous + 1) % curiosities.length
+                    )
+                  }
+                  style={{
+                    backgroundColor: colors.blue,
+                    borderRadius: 9,
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: '#FFFFFF',
+                      fontWeight: '900',
+                    }}
+                  >
+                    Próxima curiosidade →
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+
+            {/* EXPLORE ASSUNTOS */}
+            <SectionTitle
+              title="Explore assuntos"
+              subtitle="Escolha um tema para filtrar as notícias."
             />
 
             <View
               style={{
                 flexDirection: 'row',
                 flexWrap: 'wrap',
-                marginBottom: 24,
+                marginBottom: 18,
               }}
             >
               {[
@@ -883,15 +1244,15 @@ function NewsScreen({ navigation }) {
               ].map(category => (
                 <Pressable
                   key={category.name}
-                  onPress={() => {
-                    setSelectedCategory(category.name);
-                    setSearch('');
-                  }}
+                  onPress={() => openCategory(category.name)}
                   style={{
                     width: '48%',
                     marginRight: '2%',
                     marginBottom: 10,
-                    backgroundColor: colors.white,
+                    backgroundColor:
+                      selectedCategory === category.name
+                        ? colors.blueLight
+                        : colors.white,
                     borderWidth: 1,
                     borderColor:
                       selectedCategory === category.name
@@ -909,7 +1270,7 @@ function NewsScreen({ navigation }) {
                     style={{
                       color: colors.text,
                       fontSize: 13,
-                      fontWeight: '800',
+                      fontWeight: '900',
                     }}
                   >
                     {category.name}
@@ -919,116 +1280,22 @@ function NewsScreen({ navigation }) {
                     style={{
                       color: colors.blue,
                       fontSize: 11,
-                      fontWeight: '700',
+                      fontWeight: '800',
                       marginTop: 5,
                     }}
                   >
-                    Explorar →
+                    Ver notícias →
                   </Text>
                 </Pressable>
               ))}
             </View>
 
-            {/* BRASIL EM NÚMEROS */}
-            <View
-              style={{
-                backgroundColor: colors.blueLight,
-                borderRadius: 17,
-                padding: 18,
-                marginBottom: 14,
-                borderWidth: 1,
-                borderColor: colors.border,
-              }}
-            >
-              <Text style={styles.tag}>
-                📈  DADOS E INDICADORES
-              </Text>
+            <View style={styles.divider} />
 
-              <Text
-                style={{
-                  color: colors.text,
-                  fontSize: 19,
-                  fontWeight: '900',
-                  marginBottom: 7,
-                }}
-              >
-                Brasil em números
-              </Text>
-
-              <Text style={styles.muted}>
-                Descubra o que os dados oficiais revelam sobre a
-                população, a economia, o trabalho e a sociedade.
-              </Text>
-
-              <View
-                style={{
-                  alignSelf: 'flex-start',
-                  backgroundColor: colors.blue,
-                  borderRadius: 8,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  marginTop: 13,
-                }}
-              >
-                <Text
-                  style={{
-                    color: '#FFFFFF',
-                    fontWeight: '800',
-                    fontSize: 11,
-                  }}
-                >
-                  NOVA ÁREA DO APLICATIVO
-                </Text>
-              </View>
-            </View>
-
-            {/* VOCÊ SABIA */}
-            <View
-              style={{
-                backgroundColor: colors.white,
-                borderRadius: 17,
-                padding: 18,
-                marginBottom: 25,
-                borderWidth: 1,
-                borderColor: colors.cardBorder,
-              }}
-            >
-              <Text style={styles.tag}>
-                💡  CURIOSIDADES
-              </Text>
-
-              <Text
-                style={{
-                  color: colors.text,
-                  fontSize: 19,
-                  fontWeight: '900',
-                  marginBottom: 7,
-                }}
-              >
-                Você sabia?
-              </Text>
-
-              <Text style={styles.muted}>
-                Descubra curiosidades sobre o Brasil com informações
-                baseadas em pesquisas e dados do IBGE.
-              </Text>
-
-              <Text
-                style={{
-                  color: colors.blue,
-                  fontSize: 11,
-                  fontWeight: '800',
-                  marginTop: 13,
-                }}
-              >
-                CONHECIMENTO ALÉM DAS NOTÍCIAS
-              </Text>
-            </View>
-
-            {/* LISTA DE NOTÍCIAS */}
-            <HomeSectionTitle
+            {/* ÚLTIMAS NOTÍCIAS */}
+            <SectionTitle
               title="Últimas notícias"
-              subtitle="Acompanhe as publicações oficiais mais recentes."
+              subtitle="Publicações oficiais do IBGE."
             />
 
             <TextInput
@@ -1097,10 +1364,7 @@ function NewsScreen({ navigation }) {
               {item.data_publicacao || 'Data não informada'}
             </Text>
 
-            <Text
-              style={styles.body}
-              numberOfLines={3}
-            >
+            <Text style={styles.body} numberOfLines={3}>
               {item.introducao || ''}
             </Text>
 
@@ -1116,10 +1380,240 @@ function NewsScreen({ navigation }) {
           </Pressable>
         )}
       />
+
+      {/* MODAL DESCUBRA O BRASIL */}
+      <Modal
+        visible={activeModal === 'descubra'}
+        transparent
+        animationType="slide"
+        onRequestClose={closeModal}
+      >
+        <View style={styles.modalBackground}>
+          <View style={styles.modalCard}>
+            <ScrollView>
+              <Text style={styles.formTitle}>
+                {selectedState
+                  ? selectedState.nome
+                  : selectedRegion
+                    ? selectedRegion.nome
+                    : 'Descubra o Brasil'}
+              </Text>
+
+              {selectedState ? (
+                <>
+                  <Text style={styles.muted}>
+                    Municípios de {selectedState.nome}
+                  </Text>
+
+                  <Text style={[styles.body, { marginVertical: 12 }]}>
+                    {formatNumber(selectedStateMunicipalities.length)} municípios encontrados.
+                  </Text>
+
+                  {selectedStateMunicipalities.map(municipality => (
+                    <View
+                      key={municipality.id}
+                      style={{
+                        paddingVertical: 9,
+                        borderBottomWidth: 1,
+                        borderBottomColor: colors.border,
+                      }}
+                    >
+                      <Text style={styles.body}>
+                        {municipality.nome}
+                      </Text>
+                    </View>
+                  ))}
+
+                  <Button
+                    title="Voltar aos estados"
+                    secondary
+                    onPress={() => setSelectedState(null)}
+                  />
+                </>
+              ) : selectedRegion ? (
+                <>
+                  <Text style={styles.muted}>
+                    Selecione um estado da região {selectedRegion.nome}.
+                  </Text>
+
+                  {selectedRegionStates.map(state => (
+                    <Pressable
+                      key={state.id}
+                      onPress={() => openState(state)}
+                      style={{
+                        paddingVertical: 13,
+                        borderBottomWidth: 1,
+                        borderBottomColor: colors.border,
+                      }}
+                    >
+                      <Text style={styles.body}>
+                        {state.nome} ({state.sigla})
+                      </Text>
+                    </Pressable>
+                  ))}
+
+                  <Button
+                    title="Voltar às regiões"
+                    secondary
+                    onPress={() => setSelectedRegion(null)}
+                  />
+                </>
+              ) : (
+                <>
+                  <Text style={styles.muted}>
+                    Escolha uma região para conhecer seus estados.
+                  </Text>
+
+                  {geoLoading ? (
+                    <ActivityIndicator
+                      color={colors.blue}
+                      style={{ margin: 25 }}
+                    />
+                  ) : regions.map(region => (
+                    <Pressable
+                      key={region.id}
+                      onPress={() => openRegion(region)}
+                      style={{
+                        padding: 14,
+                        backgroundColor: colors.blueLight,
+                        borderRadius: 11,
+                        marginTop: 10,
+                      }}
+                    >
+                      <Text style={styles.body}>
+                        🌎 {region.nome} →
+                      </Text>
+                    </Pressable>
+                  ))}
+
+                  {!!geoError && (
+                    <Text style={{ color: colors.red, marginTop: 12 }}>
+                      {geoError}
+                    </Text>
+                  )}
+                </>
+              )}
+
+              <Button
+                title="Fechar"
+                secondary
+                onPress={closeModal}
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL INDICADORES */}
+      <Modal
+        visible={activeModal === 'indicadores'}
+        transparent
+        animationType="slide"
+        onRequestClose={closeModal}
+      >
+        <View style={styles.modalBackground}>
+          <View style={styles.modalCard}>
+            <ScrollView>
+              <Text style={styles.formTitle}>
+                Brasil em números
+              </Text>
+
+              <Text style={styles.muted}>
+                Indicadores geográficos consultados nas APIs oficiais do IBGE.
+              </Text>
+
+              {[
+                {
+                  label: 'População estimada',
+                  value: population
+                    ? formatNumber(population)
+                    : 'Indisponível',
+                  detail: populationYear
+                    ? `Ano de referência: ${populationYear}`
+                    : 'Estimativa do IBGE',
+                  icon: '👥',
+                },
+                {
+                  label: 'Grandes regiões',
+                  value: formatNumber(regions.length),
+                  detail: 'Divisão regional brasileira',
+                  icon: '🌎',
+                },
+                {
+                  label: 'Unidades da Federação',
+                  value: formatNumber(states.length),
+                  detail: 'Estados e Distrito Federal',
+                  icon: '🏛️',
+                },
+                {
+                  label: 'Municípios',
+                  value: formatNumber(municipalities.length),
+                  detail: 'Localidades cadastradas pelo IBGE',
+                  icon: '🏙️',
+                },
+              ].map(indicator => (
+                <View
+                  key={indicator.label}
+                  style={[
+                    styles.card,
+                    { marginTop: 14, marginBottom: 0 },
+                  ]}
+                >
+                  <Text style={styles.tag}>
+                    {indicator.icon} {indicator.label.toUpperCase()}
+                  </Text>
+
+                  <Text
+                    style={{
+                      color: colors.blue,
+                      fontSize: 25,
+                      fontWeight: '900',
+                      marginVertical: 5,
+                    }}
+                  >
+                    {indicator.value}
+                  </Text>
+
+                  <Text style={styles.muted}>
+                    {indicator.detail}
+                  </Text>
+                </View>
+              ))}
+
+              {!!geoError && (
+                <Text
+                  style={{
+                    color: colors.red,
+                    marginTop: 12,
+                  }}
+                >
+                  {geoError}
+                </Text>
+              )}
+
+              <Text style={[styles.muted, { marginTop: 15 }]}>
+                Fonte: Instituto Brasileiro de Geografia e Estatística (IBGE).
+                Os valores são consultados diretamente nas APIs oficiais.
+              </Text>
+
+              <Button
+                title="Atualizar indicadores"
+                onPress={loadBrazilData}
+                disabled={geoLoading}
+              />
+
+              <Button
+                title="Fechar"
+                secondary
+                onPress={closeModal}
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ScreenLayout>
   );
 }
-
 
 // TELA DE DETALHES
 function DetailsScreen({ route, navigation }) {
@@ -1148,9 +1642,7 @@ function DetailsScreen({ route, navigation }) {
         contentContainerStyle={{ paddingBottom: 25 }}
       >
         <View style={styles.card}>
-          <Text style={styles.tag}>
-            PUBLICAÇÃO IBGE
-          </Text>
+          <Text style={styles.tag}>PUBLICAÇÃO IBGE</Text>
 
           <Text style={styles.sectionTitle}>
             {noticia.titulo}
@@ -1318,9 +1810,7 @@ function LocationScreen({ route, navigation }) {
 
         {noticia ? (
           <View style={styles.card}>
-            <Text style={styles.tag}>
-              NOTÍCIA SELECIONADA
-            </Text>
+            <Text style={styles.tag}>NOTÍCIA SELECIONADA</Text>
 
             <Text style={styles.cardTitle}>
               {noticia.titulo}
@@ -1377,7 +1867,6 @@ function RecordsScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // FILTROS
   const [searchTitle, setSearchTitle] = useState('');
   const [searchDate, setSearchDate] = useState('');
 
@@ -1415,7 +1904,6 @@ function RecordsScreen({ navigation }) {
     }, [])
   );
 
-  // APLICA OS FILTROS
   const filteredRecords = records.filter(record => {
     const titleMatches = (record.titulo || '')
       .toLowerCase()
@@ -1435,7 +1923,6 @@ function RecordsScreen({ navigation }) {
     }));
   };
 
-  // EDITAR REGISTRO
   const saveEdit = async () => {
     if (!editing || !editing.titulo.trim()) {
       return;
@@ -1496,13 +1983,11 @@ function RecordsScreen({ navigation }) {
     }
   };
 
-  // ABRIR CONFIRMAÇÃO DE EXCLUSÃO
   const deleteRecord = record => {
     setDeleteError('');
     setDeleting(record);
   };
 
-  // EXCLUIR REGISTRO
   const confirmDelete = async () => {
     if (!deleting || deletingLoading) return;
 
@@ -1695,69 +2180,49 @@ function RecordsScreen({ navigation }) {
               Editar registro
             </Text>
 
-            <Text style={styles.label}>
-              Título da notícia
-            </Text>
+            <Text style={styles.label}>Título da notícia</Text>
 
             <TextInput
               style={styles.input}
               value={editing?.titulo || ''}
-              onChangeText={value =>
-                updateField('titulo', value)
-              }
+              onChangeText={value => updateField('titulo', value)}
               placeholder="Título"
               placeholderTextColor={colors.muted}
             />
 
-            <Text style={styles.label}>
-              ID da notícia
-            </Text>
+            <Text style={styles.label}>ID da notícia</Text>
 
             <TextInput
               style={styles.input}
               value={editing?.noticia_id || ''}
               keyboardType="numeric"
-              onChangeText={value =>
-                updateField('noticia_id', value)
-              }
+              onChangeText={value => updateField('noticia_id', value)}
             />
 
-            <Text style={styles.label}>
-              Data de publicação
-            </Text>
+            <Text style={styles.label}>Data de publicação</Text>
 
             <TextInput
               style={styles.input}
               value={editing?.data_publicacao || ''}
-              onChangeText={value =>
-                updateField('data_publicacao', value)
-              }
+              onChangeText={value => updateField('data_publicacao', value)}
             />
 
-            <Text style={styles.label}>
-              Latitude
-            </Text>
+            <Text style={styles.label}>Latitude</Text>
 
             <TextInput
               style={styles.input}
               value={editing?.latitude || ''}
               keyboardType="decimal-pad"
-              onChangeText={value =>
-                updateField('latitude', value)
-              }
+              onChangeText={value => updateField('latitude', value)}
             />
 
-            <Text style={styles.label}>
-              Longitude
-            </Text>
+            <Text style={styles.label}>Longitude</Text>
 
             <TextInput
               style={styles.input}
               value={editing?.longitude || ''}
               keyboardType="decimal-pad"
-              onChangeText={value =>
-                updateField('longitude', value)
-              }
+              onChangeText={value => updateField('longitude', value)}
             />
 
             <Button
@@ -1775,7 +2240,7 @@ function RecordsScreen({ navigation }) {
         </View>
       </Modal>
 
-      {/* JANELA DE CONFIRMAÇÃO DE EXCLUSÃO */}
+      {/* JANELA DE EXCLUSÃO */}
       <Modal
         visible={!!deleting}
         transparent
@@ -1873,18 +2338,14 @@ function ProfileScreen({ navigation }) {
           </Text>
         </View>
 
-        <Text style={styles.sectionTitle}>
-          Meu perfil
-        </Text>
+        <Text style={styles.sectionTitle}>Meu perfil</Text>
 
         <Text style={styles.muted}>
           Personalize como seu nome aparece nesta tela.
         </Text>
 
         <View style={[styles.card, { marginTop: 16 }]}>
-          <Text style={styles.label}>
-            Nome de exibição
-          </Text>
+          <Text style={styles.label}>Nome de exibição</Text>
 
           <TextInput
             style={styles.input}
@@ -1923,80 +2384,49 @@ function ProfileScreen({ navigation }) {
         </Text>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>
-            IBGE News
-          </Text>
+          <Text style={styles.cardTitle}>IBGE News</Text>
 
           <Text style={styles.body}>
-            O IBGE News reúne notícias oficiais do Instituto Brasileiro
-            de Geografia e Estatística em uma interface simples e
-            organizada, facilitando o acesso à informação.
+            O IBGE News é uma plataforma de informação e descoberta
+            sobre o Brasil. Reúne notícias oficiais, indicadores,
+            curiosidades e informações sobre estados e municípios,
+            aproximando os dados do IBGE do cotidiano das pessoas.
           </Text>
 
           <View style={styles.divider} />
 
-          <Text style={styles.tag}>
-            RECURSOS DISPONÍVEIS
-          </Text>
+          <Text style={styles.tag}>RECURSOS DISPONÍVEIS</Text>
 
-          <View style={styles.profileFeature}>
-            <Text style={styles.profileFeatureIcon}>📰</Text>
-            <Text style={styles.profileFeatureText}>
-              Notícias atualizadas do IBGE
-            </Text>
-          </View>
-
-          <View style={styles.profileFeature}>
-            <Text style={styles.profileFeatureIcon}>🔎</Text>
-            <Text style={styles.profileFeatureText}>
-              Pesquisa e categorias de notícias
-            </Text>
-          </View>
-
-          <View style={styles.profileFeature}>
-            <Text style={styles.profileFeatureIcon}>📍</Text>
-            <Text style={styles.profileFeatureText}>
-              Registro de notícias com localização
-            </Text>
-          </View>
-
-          <View style={styles.profileFeature}>
-            <Text style={styles.profileFeatureIcon}>🗂️</Text>
-            <Text style={styles.profileFeatureText}>
-              Consulta, edição e exclusão de registros
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.profileFeature,
-              { borderBottomWidth: 0 },
-            ]}
-          >
-            <Text style={styles.profileFeatureIcon}>🌙</Text>
-            <Text style={styles.profileFeatureText}>
-              Modo claro e modo escuro
-            </Text>
-          </View>
+          {[
+            ['📰', 'Notícias oficiais do IBGE'],
+            ['🔎', 'Pesquisa e categorias de notícias'],
+            ['🌎', 'Descoberta das regiões e estados'],
+            ['📊', 'Indicadores e dados brasileiros'],
+            ['💡', 'Curiosidades baseadas em dados'],
+            ['📍', 'Registro de notícias com localização'],
+            ['🗂️', 'Consulta, edição e exclusão de registros'],
+            ['🌙', 'Modo claro e modo escuro'],
+          ].map(([icon, label]) => (
+            <View key={label} style={styles.profileFeature}>
+              <Text style={styles.profileFeatureIcon}>{icon}</Text>
+              <Text style={styles.profileFeatureText}>{label}</Text>
+            </View>
+          ))}
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.tag}>
-            INFORMAÇÕES
-          </Text>
+          <Text style={styles.tag}>INFORMAÇÕES</Text>
 
-          <Text style={styles.body}>
-            Versão: 1.0.0
-          </Text>
+          <Text style={styles.body}>Versão: 1.0.0</Text>
 
           <Text style={[styles.muted, { marginTop: 8 }]}>
-            Projeto acadêmico desenvolvido com React Native, Expo e
-            uma API própria para gerenciamento dos registros.
+            Projeto acadêmico desenvolvido com React Native, Expo
+            e uma API própria para gerenciamento dos registros.
           </Text>
 
           <Text style={[styles.muted, { marginTop: 12 }]}>
-            As notícias são consultadas diretamente na API oficial
-            de notícias do IBGE.
+            As notícias, localidades e indicadores são consultados
+            nas APIs oficiais do IBGE.
           </Text>
         </View>
       </ScrollView>
