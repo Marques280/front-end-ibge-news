@@ -38,6 +38,44 @@ const API = API_URL;
 const IBGE_URL =
   'https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=30&page=1&tipo=noticia';
 
+// CATEGORIAS DAS NOTICIAS
+function getNewsCategory(item) {
+  const editorial = Array.isArray(item.editorias)
+    ? item.editorias.join(' ')
+    : String(item.editorias || item.editoria || '');
+
+  const content = `${editorial} ${item.titulo || ''} ${
+    item.introducao || ''
+  }`.toLowerCase();
+
+  if (/geociencias|geociências|territorio|território|cartografia|mapa/.test(content)) {
+    return 'Geociências';
+  }
+
+  if (/meio ambiente|ambiental|desmatamento|biodiversidade|clima/.test(content)) {
+    return 'Meio ambiente';
+  }
+
+  if (/economia|economico|econômico|inflação|inflacao|pib|industria|indústria|comercio|comércio|agropecuaria|agropecuária/.test(content)) {
+    return 'Economia';
+  }
+
+  if (/social|população|populacao|saúde|saude|educação|educacao|cultura|moradia|trabalho/.test(content)) {
+    return 'Sociedade';
+  }
+
+  return 'Geral';
+}
+
+const NEWS_CATEGORIES = [
+  'Todas',
+  'Economia',
+  'Sociedade',
+  'Geociências',
+  'Meio ambiente',
+  'Geral',
+];
+
 // CONTEXTO DO TEMA
 const ThemeContext = createContext(null);
 
@@ -207,6 +245,35 @@ function createStyles(colors) {
       marginTop: 16,
       marginBottom: 14,
       color: colors.text,
+    },
+
+    categoryRow: {
+      marginBottom: 16,
+    },
+
+    categoryChip: {
+      paddingVertical: 9,
+      paddingHorizontal: 15,
+      borderRadius: 20,
+      backgroundColor: colors.blueLight,
+      borderWidth: 1,
+      borderColor: colors.border,
+      marginRight: 8,
+    },
+
+    categoryChipActive: {
+      backgroundColor: colors.blue,
+      borderColor: colors.blue,
+    },
+
+    categoryText: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+
+    categoryTextActive: {
+      color: '#FFFFFF',
     },
 
     button: {
@@ -498,6 +565,7 @@ function NewsScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('Todas');
 
   const loadNews = async (refresh = false) => {
     if (refresh) {
@@ -530,11 +598,17 @@ function NewsScreen({ navigation }) {
     loadNews();
   }, []);
 
-  const filteredItems = items.filter(item =>
-    (item.titulo || '')
+  const filteredItems = items.filter(item => {
+    const titleMatches = (item.titulo || '')
       .toLowerCase()
-      .includes(search.toLowerCase())
-  );
+      .includes(search.toLowerCase().trim());
+
+    const categoryMatches =
+      selectedCategory === 'Todas' ||
+      getNewsCategory(item) === selectedCategory;
+
+    return titleMatches && categoryMatches;
+  });
 
   return (
     <ScreenLayout navigation={navigation} active="Notícias">
@@ -556,6 +630,37 @@ function NewsScreen({ navigation }) {
           value={search}
           onChangeText={setSearch}
         />
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.categoryRow}
+          contentContainerStyle={{ paddingRight: 10 }}
+        >
+          {NEWS_CATEGORIES.map(category => {
+            const active = selectedCategory === category;
+
+            return (
+              <Pressable
+                key={category}
+                onPress={() => setSelectedCategory(category)}
+                style={[
+                  styles.categoryChip,
+                  active && styles.categoryChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.categoryText,
+                    active && styles.categoryTextActive,
+                  ]}
+                >
+                  {category}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </View>
 
       {loading ? (
@@ -606,7 +711,7 @@ function NewsScreen({ navigation }) {
               }
             >
               <Text style={styles.tag}>
-                NOTÍCIA IBGE
+                {getNewsCategory(item).toUpperCase()}
               </Text>
 
               <Text style={styles.cardTitle}>
