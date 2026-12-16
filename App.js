@@ -615,6 +615,7 @@ function ScreenLayout({ navigation, active, children }) {
   );
 }
 // TELA DE NOTÍCIAS
+
 function NewsScreen({ navigation }) {
   const { styles, colors } = useAppTheme();
 
@@ -668,141 +669,457 @@ function NewsScreen({ navigation }) {
     return titleMatches && categoryMatches;
   });
 
+  const featuredNews = filteredItems[0];
+  const remainingNews = filteredItems.slice(1);
+
+  const openDetails = item => {
+    navigation.navigate('Detalhes', {
+      noticia: item,
+    });
+  };
+
+  const HomeSectionTitle = ({ title, subtitle }) => (
+    <View style={{ marginBottom: 14 }}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {subtitle ? (
+        <Text style={styles.muted}>{subtitle}</Text>
+      ) : null}
+    </View>
+  );
+
   return (
     <ScreenLayout navigation={navigation} active="Notícias">
-      <Header subtitle="INFORMAÇÃO OFICIAL E ATUALIZADA" />
+      <Header subtitle="INFORMAÇÃO OFICIAL PARA ENTENDER O BRASIL" />
 
-      <View style={styles.content}>
-        <Text style={styles.sectionTitle}>
-          Últimas notícias
-        </Text>
-
-        <Text style={styles.muted}>
-          Acompanhe as publicações oficiais do IBGE.
-        </Text>
-
-        <TextInput
-          style={styles.search}
-          placeholder="Pesquisar notícia..."
-          placeholderTextColor={colors.muted}
-          value={search}
-          onChangeText={setSearch}
-        />
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.categoryRow}
-          contentContainerStyle={{ paddingRight: 10 }}
-        >
-          {NEWS_CATEGORIES.map(category => {
-            const active = selectedCategory === category;
-
-            return (
-              <Pressable
-                key={category}
-                onPress={() => setSelectedCategory(category)}
-                style={[
-                  styles.categoryChip,
-                  active && styles.categoryChipActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.categoryText,
-                    active && styles.categoryTextActive,
-                  ]}
-                >
-                  {category}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {loading ? (
-        <ActivityIndicator
-          size="large"
-          color={colors.blue}
-          style={{ marginTop: 35 }}
-        />
-      ) : error ? (
-        <View style={styles.content}>
-          <Text style={styles.body}>{error}</Text>
-
-          <Button
-            title="Tentar novamente"
-            onPress={() => loadNews()}
+      <FlatList
+        data={remainingNews}
+        keyExtractor={item => String(item.id)}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: 18,
+          paddingTop: 22,
+          paddingBottom: 30,
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadNews(true)}
+            colors={[colors.blue]}
           />
-        </View>
-      ) : (
-        <FlatList
-          data={filteredItems}
-          keyExtractor={item => String(item.id)}
-          contentContainerStyle={{
-            paddingHorizontal: 18,
-            paddingBottom: 20,
-          }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => loadNews(true)}
-              colors={[colors.blue]}
-            />
-          }
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text style={styles.emptyIcon}>⌕</Text>
-              <Text style={styles.emptyText}>
-                Nenhuma notícia encontrada.
-              </Text>
-            </View>
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              style={styles.card}
-              onPress={() =>
-                navigation.navigate('Detalhes', {
-                  noticia: item,
-                })
-              }
+        }
+        ListHeaderComponent={
+          <View>
+            {/* APRESENTAÇÃO */}
+            <View
+              style={{
+                backgroundColor: colors.navy,
+                borderRadius: 20,
+                padding: 22,
+                marginBottom: 25,
+              }}
             >
-              <Text style={styles.tag}>
-                {getNewsCategory(item).toUpperCase()}
-              </Text>
-
-              <Text style={styles.cardTitle}>
-                {item.titulo}
-              </Text>
-
-              <Text style={styles.muted}>
-                {item.data_publicacao || 'Data não informada'}
+              <Text
+                style={{
+                  color: '#8FC5FA',
+                  fontSize: 11,
+                  fontWeight: '800',
+                  letterSpacing: 1.5,
+                  marginBottom: 12,
+                }}
+              >
+                DESCUBRA O BRASIL
               </Text>
 
               <Text
-                style={styles.body}
-                numberOfLines={3}
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: 25,
+                  fontWeight: '900',
+                  lineHeight: 33,
+                  marginBottom: 10,
+                }}
               >
-                {item.introducao || ''}
+                Conheça melhor o país por meio de informações oficiais.
+              </Text>
+
+              <Text
+                style={{
+                  color: '#D5E4F2',
+                  fontSize: 14,
+                  lineHeight: 22,
+                }}
+              >
+                Notícias, indicadores e curiosidades para você
+                entender o que acontece no Brasil.
+              </Text>
+
+              <View
+                style={{
+                  alignSelf: 'flex-start',
+                  backgroundColor: colors.blue,
+                  paddingHorizontal: 14,
+                  paddingVertical: 9,
+                  borderRadius: 9,
+                  marginTop: 18,
+                }}
+              >
+                <Text
+                  style={{
+                    color: '#FFFFFF',
+                    fontWeight: '800',
+                    fontSize: 12,
+                  }}
+                >
+                  Informação que aproxima você do Brasil
+                </Text>
+              </View>
+            </View>
+
+            {/* DESTAQUE */}
+            <HomeSectionTitle
+              title="Em destaque"
+              subtitle="Uma publicação recente para você acompanhar."
+            />
+
+            {loading ? (
+              <View
+                style={[
+                  styles.card,
+                  {
+                    alignItems: 'center',
+                    paddingVertical: 25,
+                  },
+                ]}
+              >
+                <ActivityIndicator
+                  color={colors.blue}
+                  size="large"
+                />
+                <Text style={[styles.muted, { marginTop: 12 }]}>
+                  Buscando notícias do IBGE...
+                </Text>
+              </View>
+            ) : error ? (
+              <View style={styles.card}>
+                <Text style={styles.body}>{error}</Text>
+
+                <Button
+                  title="Tentar novamente"
+                  onPress={() => loadNews()}
+                />
+              </View>
+            ) : featuredNews ? (
+              <Pressable
+                onPress={() => openDetails(featuredNews)}
+                style={{
+                  backgroundColor: colors.white,
+                  borderRadius: 18,
+                  padding: 19,
+                  marginBottom: 27,
+                  borderWidth: 1,
+                  borderColor: colors.cardBorder,
+                  borderLeftWidth: 5,
+                  borderLeftColor: colors.blue,
+                  elevation: 2,
+                  shadowColor: '#000000',
+                  shadowOpacity: 0.06,
+                  shadowRadius: 8,
+                  shadowOffset: { width: 0, height: 3 },
+                }}
+              >
+                <Text style={styles.tag}>
+                  ✦  PUBLICAÇÃO EM DESTAQUE
+                </Text>
+
+                <Text style={styles.cardTitle}>
+                  {featuredNews.titulo}
+                </Text>
+
+                <Text style={styles.muted}>
+                  {featuredNews.data_publicacao || 'Data não informada'}
+                </Text>
+
+                <Text
+                  style={[
+                    styles.body,
+                    { marginTop: 12 },
+                  ]}
+                  numberOfLines={4}
+                >
+                  {featuredNews.introducao || 'Consulte os detalhes desta publicação.'}
+                </Text>
+
+                <Text
+                  style={{
+                    color: colors.blue,
+                    fontWeight: '900',
+                    marginTop: 16,
+                  }}
+                >
+                  Ler publicação completa →
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {/* EXPLORAR ASSUNTOS */}
+            <HomeSectionTitle
+              title="Explore por assunto"
+              subtitle="Encontre informações sobre diferentes áreas do Brasil."
+            />
+
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                marginBottom: 24,
+              }}
+            >
+              {[
+                { name: 'Economia', icon: '📊' },
+                { name: 'Sociedade', icon: '👥' },
+                { name: 'Geociências', icon: '🌎' },
+                { name: 'Meio ambiente', icon: '🌿' },
+              ].map(category => (
+                <Pressable
+                  key={category.name}
+                  onPress={() => {
+                    setSelectedCategory(category.name);
+                    setSearch('');
+                  }}
+                  style={{
+                    width: '48%',
+                    marginRight: '2%',
+                    marginBottom: 10,
+                    backgroundColor: colors.white,
+                    borderWidth: 1,
+                    borderColor:
+                      selectedCategory === category.name
+                        ? colors.blue
+                        : colors.cardBorder,
+                    borderRadius: 14,
+                    padding: 14,
+                  }}
+                >
+                  <Text style={{ fontSize: 23, marginBottom: 8 }}>
+                    {category.icon}
+                  </Text>
+
+                  <Text
+                    style={{
+                      color: colors.text,
+                      fontSize: 13,
+                      fontWeight: '800',
+                    }}
+                  >
+                    {category.name}
+                  </Text>
+
+                  <Text
+                    style={{
+                      color: colors.blue,
+                      fontSize: 11,
+                      fontWeight: '700',
+                      marginTop: 5,
+                    }}
+                  >
+                    Explorar →
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            {/* BRASIL EM NÚMEROS */}
+            <View
+              style={{
+                backgroundColor: colors.blueLight,
+                borderRadius: 17,
+                padding: 18,
+                marginBottom: 14,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              <Text style={styles.tag}>
+                📈  DADOS E INDICADORES
+              </Text>
+
+              <Text
+                style={{
+                  color: colors.text,
+                  fontSize: 19,
+                  fontWeight: '900',
+                  marginBottom: 7,
+                }}
+              >
+                Brasil em números
+              </Text>
+
+              <Text style={styles.muted}>
+                Descubra o que os dados oficiais revelam sobre a
+                população, a economia, o trabalho e a sociedade.
+              </Text>
+
+              <View
+                style={{
+                  alignSelf: 'flex-start',
+                  backgroundColor: colors.blue,
+                  borderRadius: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  marginTop: 13,
+                }}
+              >
+                <Text
+                  style={{
+                    color: '#FFFFFF',
+                    fontWeight: '800',
+                    fontSize: 11,
+                  }}
+                >
+                  NOVA ÁREA DO APLICATIVO
+                </Text>
+              </View>
+            </View>
+
+            {/* VOCÊ SABIA */}
+            <View
+              style={{
+                backgroundColor: colors.white,
+                borderRadius: 17,
+                padding: 18,
+                marginBottom: 25,
+                borderWidth: 1,
+                borderColor: colors.cardBorder,
+              }}
+            >
+              <Text style={styles.tag}>
+                💡  CURIOSIDADES
+              </Text>
+
+              <Text
+                style={{
+                  color: colors.text,
+                  fontSize: 19,
+                  fontWeight: '900',
+                  marginBottom: 7,
+                }}
+              >
+                Você sabia?
+              </Text>
+
+              <Text style={styles.muted}>
+                Descubra curiosidades sobre o Brasil com informações
+                baseadas em pesquisas e dados do IBGE.
               </Text>
 
               <Text
                 style={{
                   color: colors.blue,
+                  fontSize: 11,
                   fontWeight: '800',
                   marginTop: 13,
                 }}
               >
-                Ver detalhes →
+                CONHECIMENTO ALÉM DAS NOTÍCIAS
               </Text>
-            </Pressable>
-          )}
-        />
-      )}
+            </View>
+
+            {/* LISTA DE NOTÍCIAS */}
+            <HomeSectionTitle
+              title="Últimas notícias"
+              subtitle="Acompanhe as publicações oficiais mais recentes."
+            />
+
+            <TextInput
+              style={styles.search}
+              placeholder="Pesquisar notícia..."
+              placeholderTextColor={colors.muted}
+              value={search}
+              onChangeText={setSearch}
+            />
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.categoryRow}
+              contentContainerStyle={{ paddingRight: 10 }}
+            >
+              {NEWS_CATEGORIES.map(category => {
+                const active = selectedCategory === category;
+
+                return (
+                  <Pressable
+                    key={category}
+                    onPress={() => setSelectedCategory(category)}
+                    style={[
+                      styles.categoryChip,
+                      active && styles.categoryChipActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.categoryText,
+                        active && styles.categoryTextActive,
+                      ]}
+                    >
+                      {category}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            {!loading && !error && filteredItems.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyIcon}>⌕</Text>
+                <Text style={styles.emptyText}>
+                  Nenhuma notícia encontrada.
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        }
+        renderItem={({ item }) => (
+          <Pressable
+            style={styles.card}
+            onPress={() => openDetails(item)}
+          >
+            <Text style={styles.tag}>
+              {getNewsCategory(item).toUpperCase()}
+            </Text>
+
+            <Text style={styles.cardTitle}>
+              {item.titulo}
+            </Text>
+
+            <Text style={styles.muted}>
+              {item.data_publicacao || 'Data não informada'}
+            </Text>
+
+            <Text
+              style={styles.body}
+              numberOfLines={3}
+            >
+              {item.introducao || ''}
+            </Text>
+
+            <Text
+              style={{
+                color: colors.blue,
+                fontWeight: '800',
+                marginTop: 13,
+              }}
+            >
+              Ver detalhes →
+            </Text>
+          </Pressable>
+        )}
+      />
     </ScreenLayout>
   );
 }
+
 
 // TELA DE DETALHES
 function DetailsScreen({ route, navigation }) {
