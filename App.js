@@ -1051,440 +1051,691 @@ function LocationScreen({ route, navigation }) {
     </ScreenLayout>
   );
 }
-// TELA DE NOTÍCIAS
-function NewsScreen({ navigation }) {
+
+// TELA DE REGISTROS
+function RecordsScreen({ navigation }) {
   const { styles, colors } = useAppTheme();
 
-  const [items, setItems] = useState([]);
+  const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('Todas');
 
-  const loadNews = async (refresh = false) => {
-    if (refresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
+  // FILTROS
+  const [searchTitle, setSearchTitle] = useState('');
+  const [searchDate, setSearchDate] = useState('');
 
+  const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const [deleting, setDeleting] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deletingLoading, setDeletingLoading] = useState(false);
+
+  const loadRecords = async () => {
+    setLoading(true);
     setError('');
 
     try {
-      const response = await fetch(IBGE_URL);
+      const response = await fetch(`${API}/registros`);
 
       if (!response.ok) {
-        throw new Error('Não foi possível consultar o IBGE.');
+        throw new Error('Não foi possível consultar os registros.');
       }
 
-      const json = await response.json();
+      const data = await response.json();
 
-      setItems(Array.isArray(json.items) ? json.items : []);
+      setRecords(Array.isArray(data) ? data : []);
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   };
 
-  useEffect(() => {
-    loadNews();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadRecords();
+    }, [])
+  );
 
-  const filteredItems = items.filter(item => {
-    const titleMatches = (item.titulo || '')
+  // APLICA OS FILTROS
+  const filteredRecords = records.filter(record => {
+    const titleMatches = (record.titulo || '')
       .toLowerCase()
-      .includes(search.toLowerCase().trim());
+      .includes(searchTitle.toLowerCase().trim());
 
-    const categoryMatches =
-      selectedCategory === 'Todas' ||
-      getNewsCategory(item) === selectedCategory;
+    const dateMatches = (record.data_publicacao || '')
+      .toLowerCase()
+      .includes(searchDate.toLowerCase().trim());
 
-    return titleMatches && categoryMatches;
+    return titleMatches && dateMatches;
   });
 
-  return (
-    <ScreenLayout navigation={navigation} active="Notícias">
-      <Header subtitle="INFORMAÇÃO OFICIAL E ATUALIZADA" />
-
-      <View style={styles.content}>
-        <Text style={styles.sectionTitle}>
-          Últimas notícias
-        </Text>
-
-        <Text style={styles.muted}>
-          Acompanhe as publicações oficiais do IBGE.
-        </Text>
-
-        <TextInput
-          style={styles.search}
-          placeholder="Pesquisar notícia..."
-          placeholderTextColor={colors.muted}
-          value={search}
-          onChangeText={setSearch}
-        />
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.categoryRow}
-          contentContainerStyle={{ paddingRight: 10 }}
-        >
-          {NEWS_CATEGORIES.map(category => {
-            const active = selectedCategory === category;
-
-            return (
-              <Pressable
-                key={category}
-                onPress={() => setSelectedCategory(category)}
-                style={[
-                  styles.categoryChip,
-                  active && styles.categoryChipActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.categoryText,
-                    active && styles.categoryTextActive,
-                  ]}
-                >
-                  {category}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {loading ? (
-        <ActivityIndicator
-          size="large"
-          color={colors.blue}
-          style={{ marginTop: 35 }}
-        />
-      ) : error ? (
-        <View style={styles.content}>
-          <Text style={styles.body}>{error}</Text>
-
-          <Button
-            title="Tentar novamente"
-            onPress={() => loadNews()}
-          />
-        </View>
-      ) : (
-        <FlatList
-          data={filteredItems}
-          keyExtractor={item => String(item.id)}
-          contentContainerStyle={{
-            paddingHorizontal: 18,
-            paddingBottom: 20,
-          }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => loadNews(true)}
-              colors={[colors.blue]}
-            />
-          }
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text style={styles.emptyIcon}>⌕</Text>
-              <Text style={styles.emptyText}>
-                Nenhuma notícia encontrada.
-              </Text>
-            </View>
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              style={styles.card}
-              onPress={() =>
-                navigation.navigate('Detalhes', {
-                  noticia: item,
-                })
-              }
-            >
-              <Text style={styles.tag}>
-                {getNewsCategory(item).toUpperCase()}
-              </Text>
-
-              <Text style={styles.cardTitle}>
-                {item.titulo}
-              </Text>
-
-              <Text style={styles.muted}>
-                {item.data_publicacao || 'Data não informada'}
-              </Text>
-
-              <Text
-                style={styles.body}
-                numberOfLines={3}
-              >
-                {item.introducao || ''}
-              </Text>
-
-              <Text
-                style={{
-                  color: colors.blue,
-                  fontWeight: '800',
-                  marginTop: 13,
-                }}
-              >
-                Ver detalhes →
-              </Text>
-            </Pressable>
-          )}
-        />
-      )}
-    </ScreenLayout>
-  );
-}
-
-// TELA DE DETALHES
-function DetailsScreen({ route, navigation }) {
-  const { styles } = useAppTheme();
-
-  const noticia = route.params.noticia;
-
-  const openNews = async () => {
-    if (!noticia.link) return;
-
-    const url = noticia.link.replace(/^http:/, 'https:');
-
-    try {
-      await Linking.openURL(url);
-    } catch (e) {
-      // O link não pôde ser aberto.
-    }
+  const updateField = (field, value) => {
+    setEditing(previous => ({
+      ...previous,
+      [field]: value,
+    }));
   };
 
-  return (
-    <ScreenLayout navigation={navigation} active="Notícias">
-      <Header subtitle="DETALHES DA PUBLICAÇÃO" />
-
-      <ScrollView
-        style={styles.page}
-        contentContainerStyle={{ paddingBottom: 25 }}
-      >
-        <View style={styles.card}>
-          <Text style={styles.tag}>
-            PUBLICAÇÃO IBGE
-          </Text>
-
-          <Text style={styles.sectionTitle}>
-            {noticia.titulo}
-          </Text>
-
-          <Text style={styles.muted}>
-            {noticia.data_publicacao || 'Data não informada'}
-          </Text>
-
-          <View style={styles.divider} />
-
-          <Text style={styles.body}>
-            {noticia.introducao || 'Sem introdução disponível.'}
-          </Text>
-        </View>
-
-        <Button
-          title="Abrir notícia completa"
-          onPress={openNews}
-        />
-
-        <Button
-          title="Associar à minha localização"
-          secondary
-          onPress={() =>
-            navigation.navigate('Localização', {
-              noticia: {
-                id: noticia.id,
-                titulo: noticia.titulo,
-                data_publicacao: noticia.data_publicacao,
-              },
-            })
-          }
-        />
-      </ScrollView>
-    </ScreenLayout>
-  );
-}
-
-// TELA DE LOCALIZAÇÃO
-function LocationScreen({ route, navigation }) {
-  const { styles, colors } = useAppTheme();
-
-  const noticia = route.params?.noticia;
-
-  const [coords, setCoords] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-
-  const locate = async () => {
-    setBusy(true);
-    setMessage('');
-
-    try {
-      const permission =
-        await Location.requestForegroundPermissionsAsync();
-
-      if (permission.status !== 'granted') {
-        throw new Error(
-          'Permissão de localização não concedida.'
-        );
-      }
-
-      const position =
-        await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-
-      setCoords({
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-      });
-    } catch (e) {
-      setMessage(e.message);
-    } finally {
-      setBusy(false);
+  // EDITAR REGISTRO
+  const saveEdit = async () => {
+    if (!editing || !editing.titulo.trim()) {
+      return;
     }
-  };
 
-  const save = async () => {
-    if (!coords || !noticia) return;
+    const latitude = Number(editing.latitude);
+    const longitude = Number(editing.longitude);
+    const noticiaId = Number(editing.noticia_id);
 
-    setBusy(true);
-    setMessage('');
+    if (
+      !Number.isSafeInteger(noticiaId) ||
+      noticiaId <= 0 ||
+      !Number.isFinite(latitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      !Number.isFinite(longitude) ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      setError('Confira os dados informados antes de salvar.');
+      return;
+    }
+
+    setSaving(true);
 
     try {
-      const response = await fetch(`${API}/registros`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          noticiaId: Number(noticia.id),
-          titulo: noticia.titulo,
-          dataPublicacao: noticia.data_publicacao || '',
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-        }),
-      });
+      const response = await fetch(
+        `${API}/registros/${editing.id}`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            noticiaId,
+            titulo: editing.titulo.trim(),
+            dataPublicacao: editing.data_publicacao || '',
+            latitude,
+            longitude,
+          }),
+        }
+      );
 
       const json = await response.json();
 
       if (!response.ok) {
         throw new Error(
-          json.erro || 'Não foi possível salvar o registro.'
+          json.erro || 'Não foi possível atualizar.'
         );
       }
 
-      setMessage('Notícia e localização salvas com sucesso!');
-      setCoords(null);
+      setEditing(null);
+      await loadRecords();
     } catch (e) {
-      setMessage(e.message);
+      setError(e.message);
     } finally {
-      setBusy(false);
+      setSaving(false);
+    }
+  };
+
+  // ABRIR CONFIRMAÇÃO DE EXCLUSÃO
+  const deleteRecord = record => {
+    setDeleteError('');
+    setDeleting(record);
+  };
+
+  // EXCLUIR REGISTRO
+  const confirmDelete = async () => {
+    if (!deleting || deletingLoading) return;
+
+    setDeletingLoading(true);
+    setDeleteError('');
+
+    try {
+      const response = await fetch(
+        `${API}/registros/${deleting.id}`,
+        {
+          method: 'DELETE',
+        }
+      );
+
+      const json = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          json.erro ||
+          json.mensagem ||
+          'Não foi possível excluir o registro.'
+        );
+      }
+
+      setRecords(previous =>
+        previous.filter(
+          item => String(item.id) !== String(deleting.id)
+        )
+      );
+
+      setDeleting(null);
+    } catch (e) {
+      setDeleteError(e.message);
+    } finally {
+      setDeletingLoading(false);
     }
   };
 
   return (
-    <ScreenLayout navigation={navigation} active="Localização">
-      <Header subtitle="REGISTRO DE LOCALIZAÇÃO" />
+    <ScreenLayout navigation={navigation} active="Registros">
+      <View style={{ flex: 1 }}>
+        <Header subtitle="SUAS NOTÍCIAS REGISTRADAS" />
+
+        <View style={styles.content}>
+          <Text style={styles.sectionTitle}>
+            Notícias salvas
+          </Text>
+
+          <Text style={styles.muted}>
+            Gerencie suas notícias e localizações registradas.
+          </Text>
+
+          <TextInput
+            style={styles.search}
+            placeholder="Pesquisar pelo título..."
+            placeholderTextColor={colors.muted}
+            value={searchTitle}
+            onChangeText={setSearchTitle}
+          />
+
+          <TextInput
+            style={styles.search}
+            placeholder="Filtrar pela data de publicação..."
+            placeholderTextColor={colors.muted}
+            value={searchDate}
+            onChangeText={setSearchDate}
+          />
+
+          {(searchTitle || searchDate) && (
+            <Pressable
+              onPress={() => {
+                setSearchTitle('');
+                setSearchDate('');
+              }}
+              style={{ marginBottom: 12 }}
+            >
+              <Text
+                style={{
+                  color: colors.blue,
+                  fontWeight: '800',
+                }}
+              >
+                Limpar filtros
+              </Text>
+            </Pressable>
+          )}
+        </View>
+
+        {loading ? (
+          <ActivityIndicator
+            color={colors.blue}
+            size="large"
+            style={{ margin: 30 }}
+          />
+        ) : error ? (
+          <View style={styles.content}>
+            <Text style={styles.body}>{error}</Text>
+
+            <Button
+              title="Tentar novamente"
+              onPress={loadRecords}
+            />
+          </View>
+        ) : (
+          <FlatList
+            data={filteredRecords}
+            keyExtractor={item => String(item.id)}
+            contentContainerStyle={{
+              paddingHorizontal: 18,
+              paddingBottom: 20,
+            }}
+            ListEmptyComponent={
+              <View style={styles.empty}>
+                <Text style={styles.emptyIcon}>▣</Text>
+
+                <Text style={styles.emptyText}>
+                  {records.length === 0
+                    ? 'Você ainda não possui notícias salvas. Explore as notícias e registre sua primeira localização!'
+                    : 'Nenhum registro encontrado com esses filtros.'}
+                </Text>
+              </View>
+            }
+            renderItem={({ item }) => (
+              <View style={styles.card}>
+                <Text style={styles.tag}>
+                  REGISTRO #{item.id}
+                </Text>
+
+                <Text style={styles.cardTitle}>
+                  {item.titulo}
+                </Text>
+
+                <Text style={styles.muted}>
+                  Publicação: {item.data_publicacao || 'Não informada'}
+                </Text>
+
+                <View style={styles.coordinateBox}>
+                  <Text style={styles.body}>
+                    Latitude: {item.latitude}
+                  </Text>
+
+                  <Text style={styles.body}>
+                    Longitude: {item.longitude}
+                  </Text>
+                </View>
+
+                <Text style={[styles.muted, { marginTop: 12 }]}>
+                  Salvo em: {item.criado_em}
+                </Text>
+
+                <Button
+                  title="✎  Editar registro"
+                  secondary
+                  onPress={() =>
+                    setEditing({
+                      ...item,
+                      noticia_id: String(item.noticia_id),
+                      latitude: String(item.latitude),
+                      longitude: String(item.longitude),
+                      titulo: item.titulo || '',
+                      data_publicacao: item.data_publicacao || '',
+                    })
+                  }
+                />
+
+                <Button
+                  title="Excluir registro"
+                  danger
+                  onPress={() => deleteRecord(item)}
+                />
+              </View>
+            )}
+          />
+        )}
+      </View>
+
+      {/* JANELA DE EDIÇÃO */}
+      <Modal
+        visible={!!editing}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditing(null)}
+      >
+        <View style={styles.modalBackground}>
+          <ScrollView
+            style={styles.modalCard}
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text style={styles.formTitle}>
+              Editar registro
+            </Text>
+
+            <Text style={styles.label}>
+              Título da notícia
+            </Text>
+
+            <TextInput
+              style={styles.input}
+              value={editing?.titulo || ''}
+              onChangeText={value =>
+                updateField('titulo', value)
+              }
+              placeholder="Título"
+              placeholderTextColor={colors.muted}
+            />
+
+            <Text style={styles.label}>
+              ID da notícia
+            </Text>
+
+            <TextInput
+              style={styles.input}
+              value={editing?.noticia_id || ''}
+              keyboardType="numeric"
+              onChangeText={value =>
+                updateField('noticia_id', value)
+              }
+            />
+
+            <Text style={styles.label}>
+              Data de publicação
+            </Text>
+
+            <TextInput
+              style={styles.input}
+              value={editing?.data_publicacao || ''}
+              onChangeText={value =>
+                updateField('data_publicacao', value)
+              }
+            />
+
+            <Text style={styles.label}>
+              Latitude
+            </Text>
+
+            <TextInput
+              style={styles.input}
+              value={editing?.latitude || ''}
+              keyboardType="decimal-pad"
+              onChangeText={value =>
+                updateField('latitude', value)
+              }
+            />
+
+            <Text style={styles.label}>
+              Longitude
+            </Text>
+
+            <TextInput
+              style={styles.input}
+              value={editing?.longitude || ''}
+              keyboardType="decimal-pad"
+              onChangeText={value =>
+                updateField('longitude', value)
+              }
+            />
+
+            <Button
+              title={saving ? 'Salvando...' : 'Salvar alterações'}
+              onPress={saveEdit}
+              disabled={saving}
+            />
+
+            <Button
+              title="Cancelar"
+              secondary
+              onPress={() => setEditing(null)}
+            />
+          </ScrollView>
+        </View>
+      </Modal>
+
+      {/* JANELA DE CONFIRMAÇÃO DE EXCLUSÃO */}
+      <Modal
+        visible={!!deleting}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleting(null)}
+      >
+        <View style={styles.modalBackground}>
+          <View style={styles.modalCard}>
+            <Text style={styles.formTitle}>
+              Excluir registro?
+            </Text>
+
+            <Text style={styles.body}>
+              Tem certeza de que deseja excluir
+              {deleting ? ` "${deleting.titulo}"` : ''}?
+              {'\n\n'}
+              Essa ação não poderá ser desfeita.
+            </Text>
+
+            {!!deleteError && (
+              <Text
+                style={{
+                  color: colors.red,
+                  marginTop: 12,
+                }}
+              >
+                {deleteError}
+              </Text>
+            )}
+
+            <Button
+              title={
+                deletingLoading
+                  ? 'Excluindo...'
+                  : 'Sim, excluir'
+              }
+              danger
+              onPress={confirmDelete}
+              disabled={deletingLoading}
+            />
+
+            <Button
+              title="Cancelar"
+              secondary
+              onPress={() => setDeleting(null)}
+              disabled={deletingLoading}
+            />
+          </View>
+        </View>
+      </Modal>
+    </ScreenLayout>
+  );
+}
+
+// TELA DE PERFIL
+function ProfileScreen({ navigation }) {
+  const { styles, colors } = useAppTheme();
+
+  const [name, setName] = useState('');
+  const [savedName, setSavedName] = useState('Usuário do IBGE News');
+  const [message, setMessage] = useState('');
+
+  const saveProfile = () => {
+    const cleanName = name.trim();
+
+    if (!cleanName) {
+      setMessage('Digite um nome antes de salvar.');
+      return;
+    }
+
+    setSavedName(cleanName);
+    setMessage('Nome atualizado nesta sessão!');
+  };
+
+  return (
+    <ScreenLayout navigation={navigation} active="Perfil">
+      <Header subtitle="SEU ESPAÇO NO IBGE NEWS" />
 
       <ScrollView
         style={styles.page}
         contentContainerStyle={{ paddingBottom: 25 }}
+        keyboardShouldPersistTaps="handled"
       >
+        <View style={styles.profileHero}>
+          <View style={styles.profileAvatar}>
+            <Text style={styles.profileAvatarText}>👤</Text>
+          </View>
+
+          <Text style={styles.profileName}>
+            {savedName}
+          </Text>
+
+          <Text style={styles.profileCaption}>
+            Bem-vindo(a) ao IBGE News
+          </Text>
+        </View>
+
         <Text style={styles.sectionTitle}>
-          Minha localização
+          Meu perfil
         </Text>
 
         <Text style={styles.muted}>
-          Registre uma notícia associada às coordenadas atuais
-          do seu dispositivo.
+          Personalize como seu nome aparece nesta tela.
         </Text>
 
-        <View style={[styles.card, { marginTop: 18 }]}>
-          <Text style={styles.cardTitle}>
-            Localização atual
+        <View style={[styles.card, { marginTop: 16 }]}>
+          <Text style={styles.label}>
+            Nome de exibição
           </Text>
 
-          <Text style={styles.body}>
-            A localização só será coletada quando você solicitar
-            e autorizar o acesso.
-          </Text>
-
-          <Button
-            title={
-              busy ? 'Aguarde...' : 'Obter localização atual'
-            }
-            onPress={locate}
-            disabled={busy}
+          <TextInput
+            style={styles.input}
+            value={name}
+            onChangeText={value => {
+              setName(value);
+              setMessage('');
+            }}
+            placeholder="Digite seu nome"
+            placeholderTextColor={colors.muted}
+            maxLength={40}
           />
 
-          {coords && (
-            <View style={styles.coordinateBox}>
-              <Text style={styles.body}>
-                Latitude: {coords.latitude.toFixed(6)}
-              </Text>
+          <Button
+            title="Salvar nome"
+            onPress={saveProfile}
+          />
 
-              <Text style={styles.body}>
-                Longitude: {coords.longitude.toFixed(6)}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {noticia ? (
-          <View style={styles.card}>
-            <Text style={styles.tag}>
-              NOTÍCIA SELECIONADA
-            </Text>
-
-            <Text style={styles.cardTitle}>
-              {noticia.titulo}
-            </Text>
-
-            <Text style={styles.muted}>
-              {noticia.data_publicacao || 'Data não informada'}
-            </Text>
-
-            <Button
-              title={
-                busy
-                  ? 'Aguarde...'
-                  : 'Salvar notícia e localização'
-              }
-              onPress={save}
-              disabled={!coords || busy}
-            />
-          </View>
-        ) : (
-          <View style={styles.card}>
-            <Text style={styles.body}>
-              Para salvar uma localização associada a uma notícia,
-              primeiro abra uma notícia e selecione
-              "Associar à minha localização".
-            </Text>
-          </View>
-        )}
-
-        {!!message && (
-          <View style={styles.card}>
+          {!!message && (
             <Text
               style={{
-                color: message.includes('sucesso')
+                color: message.includes('atualizado')
                   ? colors.green
                   : colors.red,
+                marginTop: 12,
                 fontWeight: '700',
               }}
             >
               {message}
             </Text>
+          )}
+        </View>
+
+        <Text style={styles.sectionTitle}>
+          Sobre o aplicativo
+        </Text>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>
+            IBGE News
+          </Text>
+
+          <Text style={styles.body}>
+            O IBGE News reúne notícias oficiais do Instituto Brasileiro
+            de Geografia e Estatística em uma interface simples e
+            organizada, facilitando o acesso à informação.
+          </Text>
+
+          <View style={styles.divider} />
+
+          <Text style={styles.tag}>
+            RECURSOS DISPONÍVEIS
+          </Text>
+
+          <View style={styles.profileFeature}>
+            <Text style={styles.profileFeatureIcon}>📰</Text>
+            <Text style={styles.profileFeatureText}>
+              Notícias atualizadas do IBGE
+            </Text>
           </View>
-        )}
+
+          <View style={styles.profileFeature}>
+            <Text style={styles.profileFeatureIcon}>🔎</Text>
+            <Text style={styles.profileFeatureText}>
+              Pesquisa e categorias de notícias
+            </Text>
+          </View>
+
+          <View style={styles.profileFeature}>
+            <Text style={styles.profileFeatureIcon}>📍</Text>
+            <Text style={styles.profileFeatureText}>
+              Registro de notícias com localização
+            </Text>
+          </View>
+
+          <View style={styles.profileFeature}>
+            <Text style={styles.profileFeatureIcon}>🗂️</Text>
+            <Text style={styles.profileFeatureText}>
+              Consulta, edição e exclusão de registros
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.profileFeature,
+              { borderBottomWidth: 0 },
+            ]}
+          >
+            <Text style={styles.profileFeatureIcon}>🌙</Text>
+            <Text style={styles.profileFeatureText}>
+              Modo claro e modo escuro
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.tag}>
+            INFORMAÇÕES
+          </Text>
+
+          <Text style={styles.body}>
+            Versão: 1.0.0
+          </Text>
+
+          <Text style={[styles.muted, { marginTop: 8 }]}>
+            Projeto acadêmico desenvolvido com React Native, Expo e
+            uma API própria para gerenciamento dos registros.
+          </Text>
+
+          <Text style={[styles.muted, { marginTop: 12 }]}>
+            As notícias são consultadas diretamente na API oficial
+            de notícias do IBGE.
+          </Text>
+        </View>
       </ScrollView>
     </ScreenLayout>
+  );
+}
+
+// APLICATIVO E NAVEGAÇÃO
+export default function App() {
+  const [darkMode, setDarkMode] = useState(false);
+
+  const colors = darkMode ? darkColors : lightColors;
+
+  return (
+    <ThemeContext.Provider
+      value={{
+        darkMode,
+        setDarkMode,
+      }}
+    >
+      <NavigationContainer>
+        <Stack.Navigator
+          initialRouteName="Notícias"
+          screenOptions={{
+            headerShown: false,
+            contentStyle: {
+              backgroundColor: colors.background,
+            },
+          }}
+        >
+          <Stack.Screen
+            name="Notícias"
+            component={NewsScreen}
+          />
+
+          <Stack.Screen
+            name="Detalhes"
+            component={DetailsScreen}
+          />
+
+          <Stack.Screen
+            name="Localização"
+            component={LocationScreen}
+          />
+
+          <Stack.Screen
+            name="Registros"
+            component={RecordsScreen}
+          />
+
+          <Stack.Screen
+            name="Perfil"
+            component={ProfileScreen}
+          />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </ThemeContext.Provider>
   );
 }
