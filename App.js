@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 
 import {
   View,
@@ -7,24 +7,21 @@ import {
   FlatList,
   Pressable,
   ActivityIndicator,
-  Alert,
   ScrollView,
+  TextInput,
   StyleSheet,
   Linking,
-  TextInput,
-  RefreshControl,
   Modal,
-  StatusBar
+  RefreshControl,
+  Platform,
 } from 'react-native';
 
 import {
   NavigationContainer,
-  useFocusEffect
+  useFocusEffect,
 } from '@react-navigation/native';
 
-import {
-  createNativeStackNavigator
-} from '@react-navigation/native-stack';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import * as Location from 'expo-location';
 
@@ -32,10 +29,10 @@ import { API_URL } from './src/config';
 
 const Stack = createNativeStackNavigator();
 
+const API = API_URL;
+
 const IBGE_URL =
   'https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=30&page=1&tipo=noticia';
-
-const API = API_URL.replace(/\/$/, '');
 
 const colors = {
   navy: '#102A43',
@@ -44,269 +41,291 @@ const colors = {
   background: '#F3F6FA',
   white: '#FFFFFF',
   text: '#243B53',
-  muted: '#8293A5',
-  border: '#E1E8F0',
-  green: '#16865B',
-  red: '#D64545'
+  muted: '#627D98',
+  border: '#D9E2EC',
+  red: '#C0392B',
+  green: '#16845B',
 };
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background
+    backgroundColor: colors.background,
   },
 
-  content: {
-    padding: 18,
-    paddingBottom: 25
+  page: {
+    flex: 1,
+    paddingHorizontal: 18,
+    paddingTop: 18,
   },
 
   header: {
     backgroundColor: colors.navy,
-    paddingHorizontal: 20,
+    paddingHorizontal: 22,
     paddingTop: 22,
-    paddingBottom: 25,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24
-  },
-
-  logo: {
-    color: colors.white,
-    fontSize: 23,
-    fontWeight: '900',
-    letterSpacing: 0.5
-  },
-
-  headerSubtitle: {
-    color: '#B9D1E5',
-    fontSize: 13,
-    marginTop: 7
+    paddingBottom: 24,
+    borderBottomLeftRadius: 22,
+    borderBottomRightRadius: 22,
   },
 
   headerTitle: {
-    color: colors.white,
     fontSize: 27,
     fontWeight: '800',
-    marginTop: 24,
-    marginBottom: 7
+    color: colors.white,
+  },
+
+  headerSubtitle: {
+    fontSize: 11,
+    color: '#C9D9E8',
+    letterSpacing: 1.5,
+    marginTop: 5,
+    fontWeight: '700',
+  },
+
+  content: {
+    paddingHorizontal: 18,
+    paddingTop: 20,
   },
 
   sectionTitle: {
+    fontSize: 22,
+    fontWeight: '800',
     color: colors.navy,
-    fontSize: 19,
-    fontWeight: '800',
-    marginBottom: 14
-  },
-
-  search: {
-    backgroundColor: colors.white,
-    borderRadius: 13,
-    paddingHorizontal: 15,
-    paddingVertical: 13,
-    marginTop: 20,
-    fontSize: 14,
-    color: colors.text
-  },
-
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: 17,
-    padding: 17,
-    marginBottom: 13,
-    borderWidth: 1,
-    borderColor: colors.border,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 5
-  },
-
-  tag: {
-    color: colors.blue,
-    fontSize: 11,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    marginBottom: 9
-  },
-
-  cardTitle: {
-    color: colors.navy,
-    fontSize: 17,
-    fontWeight: '800',
-    lineHeight: 24,
-    marginBottom: 8
+    marginBottom: 6,
   },
 
   muted: {
     color: colors.muted,
-    fontSize: 12,
-    marginBottom: 9
+    fontSize: 13,
+    lineHeight: 20,
   },
 
   body: {
     color: colors.text,
+    fontSize: 15,
+    lineHeight: 23,
+  },
+
+  card: {
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    padding: 17,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#E6EDF4',
+    elevation: 2,
+    shadowColor: '#102A43',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+  },
+
+  tag: {
+    color: colors.blue,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+    marginBottom: 9,
+  },
+
+  cardTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: colors.navy,
+    lineHeight: 24,
+    marginBottom: 8,
+  },
+
+  input: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     fontSize: 14,
-    lineHeight: 22
+    color: colors.text,
+    marginBottom: 14,
   },
 
-  primaryButton: {
+  search: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 13,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    fontSize: 14,
+    marginTop: 16,
+    marginBottom: 14,
+    color: colors.text,
+  },
+
+  button: {
     backgroundColor: colors.blue,
-    padding: 15,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 12
-  },
-
-  secondaryButton: {
-    backgroundColor: colors.blueLight,
-    padding: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 10
-  },
-
-  dangerButton: {
-    backgroundColor: '#FDECEC',
-    padding: 13,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
     borderRadius: 11,
     alignItems: 'center',
-    marginTop: 9
+    justifyContent: 'center',
+    marginTop: 9,
+    minHeight: 45,
+  },
+
+  buttonSecondary: {
+    backgroundColor: colors.blueLight,
+  },
+
+  buttonDanger: {
+    backgroundColor: colors.red,
+  },
+
+  buttonDisabled: {
+    opacity: 0.55,
   },
 
   buttonText: {
     color: colors.white,
+    fontSize: 14,
     fontWeight: '800',
-    fontSize: 14
   },
 
-  secondaryText: {
+  buttonTextSecondary: {
     color: colors.blue,
-    fontWeight: '800',
-    fontSize: 14
   },
 
-  dangerText: {
-    color: colors.red,
-    fontWeight: '800',
-    fontSize: 14
-  },
-
-  bottomNav: {
+  nav: {
     flexDirection: 'row',
     backgroundColor: colors.white,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    paddingVertical: 12,
-    paddingBottom: 15,
-    justifyContent: 'space-around'
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    justifyContent: 'space-around',
   },
 
   navItem: {
     alignItems: 'center',
-    flex: 1
+    justifyContent: 'center',
+    flex: 1,
+    paddingVertical: 5,
   },
 
   navIcon: {
-    fontSize: 21,
-    marginBottom: 4
+    fontSize: 19,
+    marginBottom: 3,
+    color: colors.muted,
   },
 
-  navLabel: {
+  navText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.muted
+    color: colors.muted,
   },
 
   navActive: {
-    color: colors.blue
+    color: colors.blue,
   },
 
   empty: {
     alignItems: 'center',
-    padding: 30
+    padding: 30,
   },
 
   emptyIcon: {
-    fontSize: 35,
-    marginBottom: 12
+    fontSize: 34,
+    color: colors.blue,
+    marginBottom: 12,
   },
 
   emptyText: {
     color: colors.muted,
     textAlign: 'center',
-    fontSize: 14,
-    lineHeight: 22
-  },
-
-  formTitle: {
-    color: colors.navy,
-    fontSize: 21,
-    fontWeight: '800',
-    marginBottom: 18
-  },
-
-  label: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 7,
-    marginTop: 12
-  },
-
-  input: {
-    backgroundColor: colors.white,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 11,
-    padding: 13,
-    color: colors.text,
-    fontSize: 14
-  },
-
-  modalBackground: {
-    flex: 1,
-    backgroundColor: 'rgba(16,42,67,0.55)',
-    justifyContent: 'center',
-    padding: 20
-  },
-
-  modalCard: {
-    backgroundColor: colors.background,
-    borderRadius: 20,
-    padding: 20,
-    maxHeight: '90%'
+    lineHeight: 22,
   },
 
   coordinateBox: {
     backgroundColor: colors.blueLight,
-    borderRadius: 13,
-    padding: 15,
-    marginTop: 15
-  }
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 12,
+  },
+
+  label: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.text,
+    marginBottom: 7,
+  },
+
+  modalBackground: {
+    flex: 1,
+    backgroundColor: 'rgba(16,42,67,0.60)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 18,
+  },
+
+  modalCard: {
+    backgroundColor: colors.white,
+    borderRadius: 18,
+    padding: 21,
+    width: '100%',
+    maxWidth: 480,
+    maxHeight: '90%',
+  },
+
+  formTitle: {
+    fontSize: 21,
+    fontWeight: '800',
+    color: colors.navy,
+    marginBottom: 16,
+  },
+
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: 13,
+  },
 });
 
-function Button({ title, onPress, secondary, danger, disabled }) {
+function Button({
+  title,
+  onPress,
+  secondary = false,
+  danger = false,
+  disabled = false,
+}) {
   return (
     <Pressable
       accessibilityRole="button"
-      disabled={disabled}
       onPress={onPress}
+      disabled={disabled}
       style={[
-        secondary ? styles.secondaryButton :
-        danger ? styles.dangerButton :
-        styles.primaryButton,
-        disabled && { opacity: 0.5 }
+        styles.button,
+        secondary && styles.buttonSecondary,
+        danger && styles.buttonDanger,
+        disabled && styles.buttonDisabled,
       ]}
     >
-      <Text style={
-        danger ? styles.dangerText :
-        secondary ? styles.secondaryText :
-        styles.buttonText
-      }>
+      <Text
+        style={[
+          styles.buttonText,
+          secondary && styles.buttonTextSecondary,
+        ]}
+      >
         {title}
       </Text>
     </Pressable>
+  );
+}
+
+function Header({ subtitle }) {
+  return (
+    <View style={styles.header}>
+      <Text style={styles.headerTitle}>IBGE News</Text>
+      <Text style={styles.headerSubtitle}>{subtitle}</Text>
+    </View>
   );
 }
 
@@ -314,37 +333,45 @@ function BottomNav({ navigation, active }) {
   const tabs = [
     { name: 'Notícias', label: 'Início', icon: '⌂' },
     { name: 'Registros', label: 'Salvos', icon: '▣' },
-    { name: 'Localização', label: 'Localização', icon: '⌖' }
+    { name: 'Localização', label: 'Localização', icon: '⌖' },
   ];
 
   return (
-    <View style={styles.bottomNav}>
-      {tabs.map(tab => (
-        <Pressable
-          key={tab.name}
-          style={styles.navItem}
-          onPress={() => navigation.navigate(tab.name)}
-        >
-          <Text style={[
-            styles.navIcon,
-            active === tab.name && styles.navActive
-          ]}>
-            {tab.icon}
-          </Text>
+    <View style={styles.nav}>
+      {tabs.map(tab => {
+        const selected = active === tab.name;
 
-          <Text style={[
-            styles.navLabel,
-            active === tab.name && styles.navActive
-          ]}>
-            {tab.label}
-          </Text>
-        </Pressable>
-      ))}
+        return (
+          <Pressable
+            key={tab.name}
+            style={styles.navItem}
+            onPress={() => navigation.navigate(tab.name)}
+          >
+            <Text
+              style={[
+                styles.navIcon,
+                selected && styles.navActive,
+              ]}
+            >
+              {tab.icon}
+            </Text>
+
+            <Text
+              style={[
+                styles.navText,
+                selected && styles.navActive,
+              ]}
+            >
+              {tab.label}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-function ScreenLayout({ children, navigation, active }) {
+function ScreenLayout({ navigation, active, children }) {
   return (
     <View style={styles.screen}>
       <View style={{ flex: 1 }}>
@@ -356,15 +383,7 @@ function ScreenLayout({ children, navigation, active }) {
   );
 }
 
-function Header({ subtitle }) {
-  return (
-    <View style={styles.header}>
-      <Text style={styles.logo}>IBGE News</Text>
-      <Text style={styles.headerSubtitle}>{subtitle}</Text>
-    </View>
-  );
-}
-
+// TELA DE NOTÍCIAS
 function NewsScreen({ navigation }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -403,7 +422,7 @@ function NewsScreen({ navigation }) {
     loadNews();
   }, []);
 
-  const filtered = items.filter(item =>
+  const filteredItems = items.filter(item =>
     (item.titulo || '')
       .toLowerCase()
       .includes(search.toLowerCase())
@@ -411,176 +430,152 @@ function NewsScreen({ navigation }) {
 
   return (
     <ScreenLayout navigation={navigation} active="Notícias">
-      <FlatList
-        data={filtered}
-        keyExtractor={item => String(item.id)}
-        contentContainerStyle={{ paddingBottom: 20 }}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => loadNews(true)}
-            tintColor={colors.blue}
+      <Header subtitle="INFORMAÇÃO OFICIAL E ATUALIZADA" />
+
+      <View style={styles.content}>
+        <Text style={styles.sectionTitle}>
+          Últimas notícias
+        </Text>
+
+        <Text style={styles.muted}>
+          Acompanhe as publicações oficiais do IBGE.
+        </Text>
+
+        <TextInput
+          style={styles.search}
+          placeholder="Pesquisar notícia..."
+          placeholderTextColor={colors.muted}
+          value={search}
+          onChangeText={setSearch}
+        />
+      </View>
+
+      {loading ? (
+        <ActivityIndicator
+          size="large"
+          color={colors.blue}
+          style={{ marginTop: 35 }}
+        />
+      ) : error ? (
+        <View style={styles.content}>
+          <Text style={styles.body}>{error}</Text>
+
+          <Button
+            title="Tentar novamente"
+            onPress={() => loadNews()}
           />
-        }
-        ListHeaderComponent={
-          <>
-            <Header subtitle="INFORMAÇÃO QUE IMPORTA" />
-
-            <View style={styles.content}>
-              <Text style={styles.headerTitle}>
-                Notícias do Brasil.
-              </Text>
-
-              <Text style={[styles.muted, { marginBottom: 15 }]}>
-                Fique por dentro das últimas informações do IBGE.
-              </Text>
-
-              <TextInput
-                style={styles.search}
-                placeholder="⌕  Buscar notícias..."
-                placeholderTextColor={colors.muted}
-                value={search}
-                onChangeText={setSearch}
-              />
-
-              <View style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginTop: 25
-              }}>
-                <Text style={styles.sectionTitle}>
-                  Últimas notícias
-                </Text>
-
-                <Pressable onPress={() => loadNews(true)}>
-                  <Text style={{
-                    color: colors.blue,
-                    fontWeight: '700',
-                    fontSize: 12
-                  }}>
-                    Atualizar ↻
-                  </Text>
-                </Pressable>
-              </View>
-
-              {loading && (
-                <ActivityIndicator
-                  size="large"
-                  color={colors.blue}
-                  style={{ margin: 30 }}
-                />
-              )}
-
-              {!!error && (
-                <View style={styles.card}>
-                  <Text style={styles.body}>{error}</Text>
-                  <Button
-                    title="Tentar novamente"
-                    onPress={() => loadNews()}
-                  />
-                </View>
-              )}
-            </View>
-          </>
-        }
-        renderItem={({ item }) => (
-          <Pressable
-            style={[styles.card, { marginHorizontal: 18 }]}
-            onPress={() =>
-              navigation.navigate('Detalhes', { noticia: item })
-            }
-          >
-            <Text style={styles.tag}>IBGE • NOTÍCIA</Text>
-
-            <Text style={styles.cardTitle}>
-              {item.titulo}
-            </Text>
-
-            <Text style={styles.muted}>
-              {item.data_publicacao || 'Data não informada'}
-            </Text>
-
-            <Text style={styles.body} numberOfLines={3}>
-              {item.introducao}
-            </Text>
-
-            <Text style={{
-              color: colors.blue,
-              fontWeight: '800',
-              fontSize: 13,
-              marginTop: 14
-            }}>
-              Ler notícia completa →
-            </Text>
-          </Pressable>
-        )}
-        ListEmptyComponent={
-          !loading && !error ? (
+        </View>
+      ) : (
+        <FlatList
+          data={filteredItems}
+          keyExtractor={item => String(item.id)}
+          contentContainerStyle={{
+            paddingHorizontal: 18,
+            paddingBottom: 20,
+          }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => loadNews(true)}
+              colors={[colors.blue]}
+            />
+          }
+          ListEmptyComponent={
             <View style={styles.empty}>
               <Text style={styles.emptyIcon}>⌕</Text>
               <Text style={styles.emptyText}>
                 Nenhuma notícia encontrada.
               </Text>
             </View>
-          ) : null
-        }
-      />
+          }
+          renderItem={({ item }) => (
+            <Pressable
+              style={styles.card}
+              onPress={() =>
+                navigation.navigate('Detalhes', {
+                  noticia: item,
+                })
+              }
+            >
+              <Text style={styles.tag}>NOTÍCIA IBGE</Text>
+
+              <Text style={styles.cardTitle}>
+                {item.titulo}
+              </Text>
+
+              <Text style={styles.muted}>
+                {item.data_publicacao || 'Data não informada'}
+              </Text>
+
+              <Text
+                style={styles.body}
+                numberOfLines={3}
+              >
+                {item.introducao || ''}
+              </Text>
+
+              <Text
+                style={{
+                  color: colors.blue,
+                  fontWeight: '800',
+                  marginTop: 13,
+                }}
+              >
+                Ver detalhes →
+              </Text>
+            </Pressable>
+          )}
+        />
+      )}
     </ScreenLayout>
   );
 }
 
+// TELA DE DETALHES
 function DetailsScreen({ route, navigation }) {
   const noticia = route.params.noticia;
 
+  const openNews = async () => {
+    if (!noticia.link) return;
+
+    const url = noticia.link.replace(/^http:/, 'https:');
+
+    try {
+      await Linking.openURL(url);
+    } catch (e) {
+      // O link não pôde ser aberto.
+    }
+  };
+
   return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Pressable onPress={() => navigation.goBack()}>
-          <Text style={{
-            color: colors.blue,
-            fontWeight: '800',
-            marginBottom: 20
-          }}>
-            ← Voltar
-          </Text>
-        </Pressable>
+    <ScreenLayout navigation={navigation} active="Notícias">
+      <Header subtitle="DETALHES DA PUBLICAÇÃO" />
 
+      <ScrollView
+        style={styles.page}
+        contentContainerStyle={{ paddingBottom: 25 }}
+      >
         <View style={styles.card}>
-          <Text style={styles.tag}>NOTÍCIA DO IBGE</Text>
+          <Text style={styles.tag}>PUBLICAÇÃO IBGE</Text>
 
-          <Text style={[styles.cardTitle, { fontSize: 23, lineHeight: 31 }]}>
+          <Text style={styles.sectionTitle}>
             {noticia.titulo}
           </Text>
 
           <Text style={styles.muted}>
-            {noticia.data_publicacao}
+            {noticia.data_publicacao || 'Data não informada'}
           </Text>
 
-          <View style={{
-            height: 1,
-            backgroundColor: colors.border,
-            marginVertical: 15
-          }} />
+          <View style={styles.divider} />
 
           <Text style={styles.body}>
-            {noticia.introducao}
+            {noticia.introducao || 'Sem introdução disponível.'}
           </Text>
         </View>
 
         <Button
-          title="Abrir notícia completa ↗"
-          onPress={() => {
-            if (noticia.link) {
-              Linking.openURL(
-                noticia.link.replace(/^http:/, 'https:')
-              ).catch(() =>
-                Alert.alert('Erro', 'Não foi possível abrir a notícia.')
-              );
-            } else {
-              Alert.alert('Aviso', 'Link da notícia indisponível.');
-            }
-          }}
+          title="Abrir notícia completa"
+          onPress={openNews}
         />
 
         <Button
@@ -591,48 +586,49 @@ function DetailsScreen({ route, navigation }) {
               noticia: {
                 id: noticia.id,
                 titulo: noticia.titulo,
-                data_publicacao: noticia.data_publicacao
-              }
+                data_publicacao: noticia.data_publicacao,
+              },
             })
           }
         />
       </ScrollView>
-    </View>
+    </ScreenLayout>
   );
 }
 
+// TELA DE LOCALIZAÇÃO
 function LocationScreen({ route, navigation }) {
   const noticia = route.params?.noticia;
 
   const [coords, setCoords] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
 
   const locate = async () => {
     setBusy(true);
+    setMessage('');
 
     try {
       const permission =
         await Location.requestForegroundPermissionsAsync();
 
       if (permission.status !== 'granted') {
-        Alert.alert(
-          'Permissão necessária',
-          'Autorize o acesso à localização para continuar.'
+        throw new Error(
+          'Permissão de localização não concedida.'
         );
-        return;
       }
 
       const position =
         await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced
+          accuracy: Location.Accuracy.Balanced,
         });
 
       setCoords({
         latitude: position.coords.latitude,
-        longitude: position.coords.longitude
+        longitude: position.coords.longitude,
       });
-    } catch (error) {
-      Alert.alert('Erro', error.message);
+    } catch (e) {
+      setMessage(e.message);
     } finally {
       setBusy(false);
     }
@@ -642,35 +638,35 @@ function LocationScreen({ route, navigation }) {
     if (!coords || !noticia) return;
 
     setBusy(true);
+    setMessage('');
 
     try {
       const response = await fetch(`${API}/registros`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           noticiaId: Number(noticia.id),
           titulo: noticia.titulo,
           dataPublicacao: noticia.data_publicacao || '',
-          ...coords
-        })
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+        }),
       });
 
       const json = await response.json();
 
       if (!response.ok) {
-        throw new Error(json.erro || 'Erro ao salvar.');
+        throw new Error(
+          json.erro || 'Não foi possível salvar o registro.'
+        );
       }
 
-      Alert.alert(
-        'Registro realizado!',
-        'A notícia foi associada à sua localização.'
-      );
-
-      navigation.navigate('Registros');
-    } catch (error) {
-      Alert.alert('Falha ao salvar', error.message);
+      setMessage('Notícia e localização salvas com sucesso!');
+      setCoords(null);
+    } catch (e) {
+      setMessage(e.message);
     } finally {
       setBusy(false);
     }
@@ -678,93 +674,115 @@ function LocationScreen({ route, navigation }) {
 
   return (
     <ScreenLayout navigation={navigation} active="Localização">
-      <ScrollView contentContainerStyle={styles.content}>
-        <Header subtitle="SUA LOCALIZAÇÃO, SUAS NOTÍCIAS" />
+      <Header subtitle="REGISTRO DE LOCALIZAÇÃO" />
 
-        <View style={{ marginTop: 25 }}>
-          <Text style={styles.sectionTitle}>
-            Minha localização
+      <ScrollView
+        style={styles.page}
+        contentContainerStyle={{ paddingBottom: 25 }}
+      >
+        <Text style={styles.sectionTitle}>
+          Minha localização
+        </Text>
+
+        <Text style={styles.muted}>
+          Registre uma notícia associada às coordenadas atuais
+          do seu dispositivo.
+        </Text>
+
+        <View style={[styles.card, { marginTop: 18 }]}>
+          <Text style={styles.cardTitle}>
+            Localização atual
           </Text>
 
+          <Text style={styles.body}>
+            A localização só será coletada quando você solicitar
+            e autorizar o acesso.
+          </Text>
+
+          <Button
+            title={
+              busy ? 'Aguarde...' : 'Obter localização atual'
+            }
+            onPress={locate}
+            disabled={busy}
+          />
+
+          {coords && (
+            <View style={styles.coordinateBox}>
+              <Text style={styles.body}>
+                Latitude: {coords.latitude.toFixed(6)}
+              </Text>
+
+              <Text style={styles.body}>
+                Longitude: {coords.longitude.toFixed(6)}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {noticia ? (
           <View style={styles.card}>
-            <Text style={{ fontSize: 30, marginBottom: 12 }}>
-              ⌖
-            </Text>
+            <Text style={styles.tag}>NOTÍCIA SELECIONADA</Text>
 
             <Text style={styles.cardTitle}>
-              Associe notícias ao seu local
+              {noticia.titulo}
             </Text>
 
-            <Text style={styles.body}>
-              Obtenha suas coordenadas e registre a localização
-              junto com uma notícia selecionada.
+            <Text style={styles.muted}>
+              {noticia.data_publicacao || 'Data não informada'}
             </Text>
 
             <Button
-              title={busy ? 'Obtendo localização...' : 'Obter localização atual'}
-              onPress={locate}
-              disabled={busy}
+              title={
+                busy
+                  ? 'Aguarde...'
+                  : 'Salvar notícia e localização'
+              }
+              onPress={save}
+              disabled={!coords || busy}
             />
-
-            {coords && (
-              <View style={styles.coordinateBox}>
-                <Text style={styles.tag}>LOCALIZAÇÃO IDENTIFICADA</Text>
-
-                <Text style={styles.body}>
-                  Latitude: {coords.latitude.toFixed(6)}
-                </Text>
-
-                <Text style={styles.body}>
-                  Longitude: {coords.longitude.toFixed(6)}
-                </Text>
-              </View>
-            )}
           </View>
+        ) : (
+          <View style={styles.card}>
+            <Text style={styles.body}>
+              Para salvar uma localização associada a uma notícia,
+              primeiro abra uma notícia e selecione
+              "Associar à minha localização".
+            </Text>
+          </View>
+        )}
 
-          {noticia ? (
-            <View style={styles.card}>
-              <Text style={styles.tag}>NOTÍCIA SELECIONADA</Text>
-
-              <Text style={styles.cardTitle}>
-                {noticia.titulo}
-              </Text>
-
-              {coords && (
-                <Button
-                  title={busy ? 'Salvando...' : 'Salvar notícia e localização'}
-                  onPress={save}
-                  disabled={busy}
-                />
-              )}
-            </View>
-          ) : (
-            <View style={styles.card}>
-              <Text style={styles.body}>
-                Para salvar uma notícia com sua localização,
-                abra uma notícia na tela Início e escolha
-                "Associar à minha localização".
-              </Text>
-            </View>
-          )}
-
-          {busy && (
-            <ActivityIndicator
-              color={colors.blue}
-              style={{ margin: 15 }}
-            />
-          )}
-        </View>
+        {!!message && (
+          <View style={styles.card}>
+            <Text
+              style={{
+                color: message.includes('sucesso')
+                  ? colors.green
+                  : colors.red,
+                fontWeight: '700',
+              }}
+            >
+              {message}
+            </Text>
+          </View>
+        )}
       </ScrollView>
     </ScreenLayout>
   );
 }
 
+// TELA DE REGISTROS
 function RecordsScreen({ navigation }) {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  const [deleting, setDeleting] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deletingLoading, setDeletingLoading] = useState(false);
 
   const loadRecords = async () => {
     setLoading(true);
@@ -778,6 +796,7 @@ function RecordsScreen({ navigation }) {
       }
 
       const data = await response.json();
+
       setRecords(Array.isArray(data) ? data : []);
     } catch (e) {
       setError(e.message);
@@ -795,13 +814,12 @@ function RecordsScreen({ navigation }) {
   const updateField = (field, value) => {
     setEditing(previous => ({
       ...previous,
-      [field]: value
+      [field]: value,
     }));
   };
 
   const saveEdit = async () => {
     if (!editing || !editing.titulo.trim()) {
-      Alert.alert('Atenção', 'Informe um título para o registro.');
       return;
     }
 
@@ -819,7 +837,6 @@ function RecordsScreen({ navigation }) {
       longitude < -180 ||
       longitude > 180
     ) {
-      Alert.alert('Dados inválidos', 'Confira o ID da notícia e as coordenadas.');
       return;
     }
 
@@ -831,72 +848,78 @@ function RecordsScreen({ navigation }) {
         {
           method: 'PUT',
           headers: {
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
           },
           body: JSON.stringify({
             noticiaId,
             titulo: editing.titulo.trim(),
             dataPublicacao: editing.data_publicacao || '',
             latitude,
-            longitude
-          })
+            longitude,
+          }),
         }
       );
 
       const json = await response.json();
 
       if (!response.ok) {
-        throw new Error(json.erro || 'Não foi possível atualizar.');
+        throw new Error(
+          json.erro || 'Não foi possível atualizar.'
+        );
       }
 
       setEditing(null);
       await loadRecords();
-
-      Alert.alert('Sucesso', 'Registro atualizado com sucesso!');
     } catch (e) {
-      Alert.alert('Erro ao editar', e.message);
+      setError(e.message);
     } finally {
       setSaving(false);
     }
   };
 
-  const deleteRecord = (id) => {
-    Alert.alert(
-      'Excluir registro',
-      'Tem certeza de que deseja excluir este registro?',
-      [
+  // Abre a confirmação de exclusão
+  const deleteRecord = record => {
+    setDeleteError('');
+    setDeleting(record);
+  };
+
+  // Exclui o registro diretamente no backend
+  const confirmDelete = async () => {
+    if (!deleting || deletingLoading) return;
+
+    setDeletingLoading(true);
+    setDeleteError('');
+
+    try {
+      const response = await fetch(
+        `${API}/registros/${deleting.id}`,
         {
-          text: 'Cancelar',
-          style: 'cancel'
-        },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const response = await fetch(
-                `${API}/registros/${id}`,
-                { method: 'DELETE' }
-              );
-
-              const json = await response.json();
-
-              if (!response.ok) {
-                throw new Error(json.erro || 'Erro ao excluir.');
-              }
-
-              setRecords(previous =>
-                previous.filter(item => item.id !== id)
-              );
-
-              Alert.alert('Pronto!', 'Registro excluído.');
-            } catch (e) {
-              Alert.alert('Erro', e.message);
-            }
-          }
+          method: 'DELETE',
         }
-      ]
-    );
+      );
+
+      const json = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          json.erro ||
+          json.mensagem ||
+          'Não foi possível excluir o registro.'
+        );
+      }
+
+      setRecords(previous =>
+        previous.filter(
+          item => String(item.id) !== String(deleting.id)
+        )
+      );
+
+      setDeleting(null);
+    } catch (e) {
+      setDeleteError(e.message);
+    } finally {
+      setDeletingLoading(false);
+    }
   };
 
   return (
@@ -905,7 +928,9 @@ function RecordsScreen({ navigation }) {
         <Header subtitle="SUAS NOTÍCIAS REGISTRADAS" />
 
         <View style={styles.content}>
-          <Text style={styles.sectionTitle}>Notícias salvas</Text>
+          <Text style={styles.sectionTitle}>
+            Notícias salvas
+          </Text>
 
           <Text style={styles.muted}>
             Gerencie suas notícias e localizações registradas.
@@ -921,25 +946,36 @@ function RecordsScreen({ navigation }) {
         ) : error ? (
           <View style={styles.content}>
             <Text style={styles.body}>{error}</Text>
-            <Button title="Tentar novamente" onPress={loadRecords} />
+
+            <Button
+              title="Tentar novamente"
+              onPress={loadRecords}
+            />
           </View>
         ) : (
           <FlatList
             data={records}
             keyExtractor={item => String(item.id)}
-            contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 20 }}
+            contentContainerStyle={{
+              paddingHorizontal: 18,
+              paddingBottom: 20,
+            }}
             ListEmptyComponent={
               <View style={styles.empty}>
                 <Text style={styles.emptyIcon}>▣</Text>
+
                 <Text style={styles.emptyText}>
                   Você ainda não possui notícias salvas.
-                  {'\n'}Explore as notícias e registre sua primeira localização!
+                  {'\n'}
+                  Explore as notícias e registre sua primeira localização!
                 </Text>
               </View>
             }
             renderItem={({ item }) => (
               <View style={styles.card}>
-                <Text style={styles.tag}>REGISTRO #{item.id}</Text>
+                <Text style={styles.tag}>
+                  REGISTRO #{item.id}
+                </Text>
 
                 <Text style={styles.cardTitle}>
                   {item.titulo}
@@ -973,7 +1009,7 @@ function RecordsScreen({ navigation }) {
                       latitude: String(item.latitude),
                       longitude: String(item.longitude),
                       titulo: item.titulo || '',
-                      data_publicacao: item.data_publicacao || ''
+                      data_publicacao: item.data_publicacao || '',
                     })
                   }
                 />
@@ -981,7 +1017,7 @@ function RecordsScreen({ navigation }) {
                 <Button
                   title="Excluir registro"
                   danger
-                  onPress={() => deleteRecord(item.id)}
+                  onPress={() => deleteRecord(item)}
                 />
               </View>
             )}
@@ -989,6 +1025,7 @@ function RecordsScreen({ navigation }) {
         )}
       </View>
 
+      {/* JANELA DE EDIÇÃO */}
       <Modal
         visible={!!editing}
         transparent
@@ -1000,45 +1037,68 @@ function RecordsScreen({ navigation }) {
             style={styles.modalCard}
             keyboardShouldPersistTaps="handled"
           >
-            <Text style={styles.formTitle}>Editar registro</Text>
+            <Text style={styles.formTitle}>
+              Editar registro
+            </Text>
 
-            <Text style={styles.label}>Título da notícia</Text>
+            <Text style={styles.label}>
+              Título da notícia
+            </Text>
+
             <TextInput
               style={styles.input}
               value={editing?.titulo || ''}
-              onChangeText={value => updateField('titulo', value)}
+              onChangeText={value =>
+                updateField('titulo', value)
+              }
               placeholder="Título"
             />
 
-            <Text style={styles.label}>ID da notícia</Text>
+            <Text style={styles.label}>
+              ID da notícia
+            </Text>
+
             <TextInput
               style={styles.input}
               value={editing?.noticia_id || ''}
               keyboardType="numeric"
-              onChangeText={value => updateField('noticia_id', value)}
+              onChangeText={value =>
+                updateField('noticia_id', value)
+              }
             />
 
-            <Text style={styles.label}>Data de publicação</Text>
+            <Text style={styles.label}>
+              Data de publicação
+            </Text>
+
             <TextInput
               style={styles.input}
               value={editing?.data_publicacao || ''}
-              onChangeText={value => updateField('data_publicacao', value)}
+              onChangeText={value =>
+                updateField('data_publicacao', value)
+              }
             />
 
             <Text style={styles.label}>Latitude</Text>
+
             <TextInput
               style={styles.input}
               value={editing?.latitude || ''}
               keyboardType="decimal-pad"
-              onChangeText={value => updateField('latitude', value)}
+              onChangeText={value =>
+                updateField('latitude', value)
+              }
             />
 
             <Text style={styles.label}>Longitude</Text>
+
             <TextInput
               style={styles.input}
               value={editing?.longitude || ''}
               keyboardType="decimal-pad"
-              onChangeText={value => updateField('longitude', value)}
+              onChangeText={value =>
+                updateField('longitude', value)
+              }
             />
 
             <Button
@@ -1055,23 +1115,73 @@ function RecordsScreen({ navigation }) {
           </ScrollView>
         </View>
       </Modal>
+
+      {/* JANELA DE CONFIRMAÇÃO DE EXCLUSÃO */}
+      <Modal
+        visible={!!deleting}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleting(null)}
+      >
+        <View style={styles.modalBackground}>
+          <View style={styles.modalCard}>
+            <Text style={styles.formTitle}>
+              Excluir registro?
+            </Text>
+
+            <Text style={styles.body}>
+              Tem certeza de que deseja excluir
+              {deleting ? ` "${deleting.titulo}"` : ''}?
+              {'\n\n'}
+              Essa ação não poderá ser desfeita.
+            </Text>
+
+            {!!deleteError && (
+              <Text
+                style={{
+                  color: colors.red,
+                  marginTop: 12,
+                }}
+              >
+                {deleteError}
+              </Text>
+            )}
+
+            <Button
+              title={
+                deletingLoading
+                  ? 'Excluindo...'
+                  : 'Sim, excluir'
+              }
+              danger
+              onPress={confirmDelete}
+              disabled={deletingLoading}
+            />
+
+            <Button
+              title="Cancelar"
+              secondary
+              onPress={() => setDeleting(null)}
+              disabled={deletingLoading}
+            />
+          </View>
+        </View>
+      </Modal>
     </ScreenLayout>
   );
 }
 
+// APLICATIVO E NAVEGAÇÃO
 export default function App() {
   return (
     <NavigationContainer>
-      <StatusBar
-        backgroundColor={colors.navy}
-        barStyle="light-content"
-      />
-
       <Stack.Navigator
         initialRouteName="Notícias"
         screenOptions={{
           headerShown: false,
-          animation: 'slide_from_right'
+          contentStyle: {
+            backgroundColor: colors.background,
+          },
         }}
       >
         <Stack.Screen
