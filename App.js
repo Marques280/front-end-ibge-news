@@ -76,28 +76,24 @@ function getNewsCategory(item) {
     item.assunto,
   ].filter(Boolean).join(' '));
 
-  // Geociências
   if (
     /geociencias|territorio|cartografia|cartografico|mapa|mapeamento|geografia|relevo|solo|coordenadas/.test(content)
   ) {
     return 'Geociências';
   }
 
-  // Meio ambiente
   if (
     /meio ambiente|meio-ambiente|ambiental|desmat|biodivers|clima|climatico|mudancas climaticas|aquecimento global|queimada|incendio florestal|sustentabilidade|preservacao|conservacao|bioma|floresta|amazonia|cerrado|pantanal|mata atlantica|caatinga|pampa|recursos naturais|vegetacao|fauna|flora|poluicao|ecolog|emissao de gases|efeito estufa|uso da terra|uso do solo|rios|bacias hidrograficas|recursos hidricos|agua|seca|estiagem|chuva|enchente|inundacao|lixo|residuos|reciclagem|energia renovavel|unidades de conservacao|parques nacionais|desertificacao/.test(content)
   ) {
     return 'Meio ambiente';
   }
 
-  // Economia
   if (
     /economia|economico|inflacao|pib|industria|comercio|agropecuaria|producao economica|mercado|rendimento|precos|servicos|empresas|exportacao|importacao/.test(content)
   ) {
     return 'Economia';
   }
 
-  // Sociedade
   if (
     /social|populacao|saude|educacao|cultura|moradia|trabalho|emprego|familia|demografia|escolaridade|habitacao|desigualdade|rendimento domiciliar/.test(content)
   ) {
@@ -1810,6 +1806,58 @@ function RecordsScreen({ navigation }) {
   return (
     <ScreenLayout navigation={navigation} active="Registros">
       <View style={{ flex: 1 }}>
+        {/* BOTÃO VOLTAR */}
+        <View
+          style={{
+            paddingHorizontal: 18,
+            paddingTop: 12,
+            backgroundColor: colors.navy,
+          }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Voltar para a tela anterior"
+            onPress={() => {
+              if (navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Notícias');
+              }
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              alignSelf: 'flex-start',
+              paddingVertical: 9,
+              paddingHorizontal: 13,
+              borderRadius: 10,
+              backgroundColor: 'rgba(255,255,255,0.15)',
+              marginBottom: 10,
+            }}
+          >
+            <Text
+              style={{
+                color: '#FFFFFF',
+                fontSize: 22,
+                fontWeight: '800',
+                marginRight: 7,
+              }}
+            >
+              ←
+            </Text>
+
+            <Text
+              style={{
+                color: '#FFFFFF',
+                fontSize: 13,
+                fontWeight: '800',
+              }}
+            >
+              Voltar
+            </Text>
+          </Pressable>
+        </View>
+
         <Header subtitle="SUAS NOTÍCIAS REGISTRADAS" />
 
         <View style={styles.content}>
@@ -2144,7 +2192,7 @@ function ProfileScreen({ navigation }) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* 1. INFORMAÇÕES DO USUÁRIO */}
+        {/* INFORMAÇÕES DO USUÁRIO */}
         <View style={styles.profileHero}>
           <View style={styles.profileAvatar}>
             <Text style={styles.profileAvatarText}>👤</Text>
@@ -2220,7 +2268,7 @@ function ProfileScreen({ navigation }) {
           </Text>
         </View>
 
-        {/* 2. MINHA ATIVIDADE */}
+        {/* MINHA ATIVIDADE */}
         <View style={{ marginTop: 12 }}>
           <Text style={styles.sectionTitle}>Minha atividade</Text>
 
@@ -2280,7 +2328,7 @@ function ProfileScreen({ navigation }) {
           />
         </View>
 
-        {/* 3. PREFERÊNCIAS */}
+        {/* PREFERÊNCIAS */}
         <View style={{ marginTop: 12 }}>
           <Text style={styles.sectionTitle}>Preferências</Text>
 
@@ -2336,7 +2384,7 @@ function ProfileScreen({ navigation }) {
           </Text>
         </View>
 
-        {/* 4. SOBRE O APLICATIVO */}
+        {/* SOBRE O APLICATIVO */}
         <View style={{ marginTop: 12 }}>
           <Text style={styles.sectionTitle}>
             Sobre o aplicativo
