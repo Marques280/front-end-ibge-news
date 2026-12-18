@@ -1,14 +1,3 @@
-Encontrei o seu `App.js` completo. Fiz a alteração diretamente nessa versão, preservando as funcionalidades existentes.
-
-As mudanças são:
-- Removi o botão de sol/lua do cabeçalho de todas as telas.
-- Mantive a opção de ativar e desativar o modo escuro em **Perfil → Preferências**.
-- Mantive a seta de voltar na tela de notícias salvas.
-- Preservei notícias, categorias, indicadores, localização e CRUD de registros.
-
-Substitua o conteúdo atual do arquivo **`App.js`** pelo código abaixo.
-
-```jsx
 import React, {
   useEffect,
   useState,
@@ -53,7 +42,6 @@ const LOCALIDADES_URL =
 const POPULATION_URL =
   'https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos/-1/variaveis/9324?localidades=N1[all]';
 
-// NORMALIZAÇÃO DE TEXTO
 function normalizeText(value) {
   return String(value || '')
     .normalize('NFD')
@@ -61,7 +49,6 @@ function normalizeText(value) {
     .toLowerCase();
 }
 
-// CLASSIFICAÇÃO DAS NOTÍCIAS
 function getNewsCategory(item) {
   const editorias = Array.isArray(item.editorias)
     ? item.editorias
@@ -116,7 +103,6 @@ function getNewsCategory(item) {
 
 const ThemeContext = createContext(null);
 
-// CORES
 const lightColors = {
   navy: '#102A43',
   blue: '#1769AA',
@@ -147,7 +133,6 @@ const darkColors = {
   inputBackground: '#18283A',
 };
 
-// ESTILOS
 function createStyles(colors) {
   return StyleSheet.create({
     screen: {
@@ -512,7 +497,6 @@ function Button({
   );
 }
 
-// CABEÇALHO SEM O BOTÃO DE MODO ESCURO
 function Header({ subtitle }) {
   const { styles } = useAppTheme();
 
@@ -586,7 +570,6 @@ function ScreenLayout({ navigation, active, children }) {
   );
 }
 
-// TELA INICIAL
 function NewsScreen({ navigation }) {
   const { styles, colors } = useAppTheme();
 
@@ -772,7 +755,6 @@ function NewsScreen({ navigation }) {
           />
         }
       >
-        {/* APRESENTAÇÃO */}
         <View
           style={{
             backgroundColor: colors.navy,
@@ -817,11 +799,12 @@ function NewsScreen({ navigation }) {
           </Text>
         </View>
 
-        {/* DESTAQUE DA SEMANA */}
-        <SectionTitle
-          title="Destaque da semana"
-          subtitle="Uma publicação recente selecionada do IBGE."
-        />
+        <View style={{ marginBottom: 14 }}>
+          <Text style={styles.sectionTitle}>Destaque da semana</Text>
+          <Text style={styles.muted}>
+            Uma publicação recente selecionada do IBGE.
+          </Text>
+        </View>
 
         {loading ? (
           <View style={[styles.card, { alignItems: 'center' }]}>
@@ -886,12 +869,11 @@ function NewsScreen({ navigation }) {
           </View>
         )}
 
-        {/* INDICADORES */}
-        <View style={{ marginTop: 15 }}>
-          <SectionTitle
-            title="Brasil em números"
-            subtitle="Indicadores consultados nas APIs oficiais do IBGE."
-          />
+        <View style={{ marginTop: 15, marginBottom: 14 }}>
+          <Text style={styles.sectionTitle}>Brasil em números</Text>
+          <Text style={styles.muted}>
+            Indicadores consultados nas APIs oficiais do IBGE.
+          </Text>
         </View>
 
         <View
@@ -904,9 +886,7 @@ function NewsScreen({ navigation }) {
             borderColor: colors.cardBorder,
           }}
         >
-          <Text style={styles.tag}>
-            👥 POPULAÇÃO ESTIMADA
-          </Text>
+          <Text style={styles.tag}>👥 POPULAÇÃO ESTIMADA</Text>
 
           {geoLoading ? (
             <ActivityIndicator
@@ -1003,12 +983,11 @@ function NewsScreen({ navigation }) {
           />
         </View>
 
-        {/* CURIOSIDADES */}
-        <View style={{ marginTop: 18 }}>
-          <SectionTitle
-            title="Curiosidades"
-            subtitle="Descubra fatos interessantes sobre o Brasil."
-          />
+        <View style={{ marginTop: 18, marginBottom: 14 }}>
+          <Text style={styles.sectionTitle}>Curiosidades</Text>
+          <Text style={styles.muted}>
+            Descubra fatos interessantes sobre o Brasil.
+          </Text>
         </View>
 
         <View
@@ -1086,11 +1065,12 @@ function NewsScreen({ navigation }) {
           </View>
         </View>
 
-        {/* EXPLORAR ASSUNTOS */}
-        <SectionTitle
-          title="Explore assuntos"
-          subtitle="Escolha um tema para encontrar publicações relacionadas."
-        />
+        <View style={{ marginBottom: 14 }}>
+          <Text style={styles.sectionTitle}>Explore assuntos</Text>
+          <Text style={styles.muted}>
+            Escolha um tema para encontrar publicações relacionadas.
+          </Text>
+        </View>
 
         <View
           style={{
@@ -1169,7 +1149,6 @@ function NewsScreen({ navigation }) {
         </View>
       </ScrollView>
 
-      {/* MODAL DE INDICADORES */}
       <Modal
         visible={activeModal === 'indicadores'}
         transparent
@@ -1277,7 +1256,6 @@ function NewsScreen({ navigation }) {
         </View>
       </Modal>
 
-      {/* MODAL DE EXPLORAÇÃO DE ASSUNTOS */}
       <Modal
         visible={activeModal === 'assunto'}
         transparent
@@ -1379,7 +1357,6 @@ function NewsScreen({ navigation }) {
   );
 }
 
-// TELA DE DETALHES
 function DetailsScreen({ route, navigation }) {
   const { styles } = useAppTheme();
 
@@ -1393,7 +1370,6 @@ function DetailsScreen({ route, navigation }) {
     try {
       await Linking.openURL(url);
     } catch (e) {
-      // O link não pôde ser aberto.
     }
   };
 
@@ -1446,7 +1422,6 @@ function DetailsScreen({ route, navigation }) {
   );
 }
 
-// TELA DE LOCALIZAÇÃO
 function LocationScreen({ route, navigation }) {
   const { styles, colors } = useAppTheme();
 
@@ -1623,7 +1598,6 @@ function LocationScreen({ route, navigation }) {
   );
 }
 
-// TELA DE REGISTROS
 function RecordsScreen({ navigation }) {
   const { styles, colors } = useAppTheme();
 
@@ -1793,7 +1767,6 @@ function RecordsScreen({ navigation }) {
   return (
     <ScreenLayout navigation={navigation} active="Registros">
       <View style={{ flex: 1 }}>
-        {/* BOTÃO VOLTAR */}
         <View
           style={{
             paddingHorizontal: 18,
@@ -1980,7 +1953,6 @@ function RecordsScreen({ navigation }) {
         )}
       </View>
 
-      {/* JANELA DE EDIÇÃO */}
       <Modal
         visible={!!editing}
         transparent
@@ -2056,7 +2028,6 @@ function RecordsScreen({ navigation }) {
         </View>
       </Modal>
 
-      {/* JANELA DE EXCLUSÃO */}
       <Modal
         visible={!!deleting}
         transparent
@@ -2111,7 +2082,6 @@ function RecordsScreen({ navigation }) {
   );
 }
 
-// TELA DE PERFIL
 function ProfileScreen({ navigation }) {
   const {
     styles,
@@ -2128,7 +2098,6 @@ function ProfileScreen({ navigation }) {
   const [recordsLoading, setRecordsLoading] = useState(true);
   const [recordsError, setRecordsError] = useState('');
 
-  // Consulta os registros reais salvos no backend
   const loadProfileActivity = async () => {
     setRecordsLoading(true);
     setRecordsError('');
@@ -2179,7 +2148,6 @@ function ProfileScreen({ navigation }) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* INFORMAÇÕES DO USUÁRIO */}
         <View style={styles.profileHero}>
           <View style={styles.profileAvatar}>
             <Text style={styles.profileAvatarText}>👤</Text>
@@ -2255,7 +2223,6 @@ function ProfileScreen({ navigation }) {
           </Text>
         </View>
 
-        {/* MINHA ATIVIDADE */}
         <View style={{ marginTop: 12 }}>
           <Text style={styles.sectionTitle}>Minha atividade</Text>
 
@@ -2315,7 +2282,6 @@ function ProfileScreen({ navigation }) {
           />
         </View>
 
-        {/* PREFERÊNCIAS */}
         <View style={{ marginTop: 12 }}>
           <Text style={styles.sectionTitle}>Preferências</Text>
 
@@ -2371,7 +2337,6 @@ function ProfileScreen({ navigation }) {
           </Text>
         </View>
 
-        {/* SOBRE O APLICATIVO */}
         <View style={{ marginTop: 12 }}>
           <Text style={styles.sectionTitle}>
             Sobre o aplicativo
@@ -2447,7 +2412,6 @@ function ProfileScreen({ navigation }) {
   );
 }
 
-// APLICATIVO E NAVEGAÇÃO
 export default function App() {
   const [darkMode, setDarkMode] = useState(false);
 
