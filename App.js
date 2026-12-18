@@ -1,4 +1,3 @@
-
 import React, {
   useEffect,
   useState,
@@ -43,47 +42,64 @@ const LOCALIDADES_URL =
 const POPULATION_URL =
   'https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos/-1/variaveis/9324?localidades=N1[all]';
 
-// CATEGORIAS
+// NORMALIZAÇÃO DE TEXTO
+function normalizeText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+// CLASSIFICAÇÃO DAS NOTÍCIAS
 function getNewsCategory(item) {
   const editorias = Array.isArray(item.editorias)
     ? item.editorias
-        .map(editoria =>
-          typeof editoria === 'string'
-            ? editoria
-            : editoria?.nome || editoria?.titulo || ''
-        )
+        .map(editoria => {
+          if (typeof editoria === 'string') return editoria;
+
+          return [
+            editoria?.nome,
+            editoria?.titulo,
+            editoria?.descricao,
+            editoria?.editoria,
+          ].filter(Boolean).join(' ');
+        })
         .join(' ')
     : String(item.editorias || item.editoria || '');
 
-  const content = `
-    ${editorias}
-    ${item.titulo || ''}
-    ${item.introducao || ''}
-  `
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
+  const content = normalizeText([
+    editorias,
+    item.titulo,
+    item.introducao,
+    item.produto,
+    item.tema,
+    item.assunto,
+  ].filter(Boolean).join(' '));
 
+  // Geociências
   if (
-    /geociencias|territorio|cartografia|mapa/.test(content)
+    /geociencias|territorio|cartografia|cartografico|mapa|mapeamento|geografia|relevo|solo|coordenadas/.test(content)
   ) {
     return 'Geociências';
   }
 
+  // Meio ambiente
   if (
-    /meio ambiente|meio-ambiente|ambiental|desmat|biodivers|clima|queimada|sustentabilidade|preservacao|conservacao|bioma|floresta|amazonia|cerrado|pantanal|mata atlantica|recursos naturais|vegetacao|fauna|flora|poluicao|ecolog|emissao de gases|mudancas climaticas/.test(content)
+    /meio ambiente|meio-ambiente|ambiental|desmat|biodivers|clima|climatico|mudancas climaticas|aquecimento global|queimada|incendio florestal|sustentabilidade|preservacao|conservacao|bioma|floresta|amazonia|cerrado|pantanal|mata atlantica|caatinga|pampa|recursos naturais|vegetacao|fauna|flora|poluicao|ecolog|emissao de gases|efeito estufa|uso da terra|uso do solo|rios|bacias hidrograficas|recursos hidricos|agua|seca|estiagem|chuva|enchente|inundacao|lixo|residuos|reciclagem|energia renovavel|unidades de conservacao|parques nacionais|desertificacao/.test(content)
   ) {
     return 'Meio ambiente';
   }
 
+  // Economia
   if (
-    /economia|economico|inflacao|pib|industria|comercio|agropecuaria|producao economica|mercado/.test(content)
+    /economia|economico|inflacao|pib|industria|comercio|agropecuaria|producao economica|mercado|rendimento|precos|servicos|empresas|exportacao|importacao/.test(content)
   ) {
     return 'Economia';
   }
 
+  // Sociedade
   if (
-    /social|populacao|saude|educacao|cultura|moradia|trabalho|emprego|familia|demografia/.test(content)
+    /social|populacao|saude|educacao|cultura|moradia|trabalho|emprego|familia|demografia|escolaridade|habitacao|desigualdade|rendimento domiciliar/.test(content)
   ) {
     return 'Sociedade';
   }
@@ -423,6 +439,32 @@ function createStyles(colors) {
       color: colors.text,
       fontSize: 14,
       fontWeight: '700',
+    },
+    profileStat: {
+      flex: 1,
+      backgroundColor: colors.blueLight,
+      borderRadius: 13,
+      padding: 14,
+      marginHorizontal: 4,
+      alignItems: 'center',
+    },
+    profileStatNumber: {
+      color: colors.blue,
+      fontSize: 25,
+      fontWeight: '900',
+    },
+    profileStatLabel: {
+      color: colors.muted,
+      fontSize: 11,
+      fontWeight: '700',
+      marginTop: 4,
+      textAlign: 'center',
+    },
+    preferenceRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 12,
     },
   });
 }
@@ -1289,16 +1331,17 @@ function NewsScreen({ navigation }) {
                 <Text style={styles.emptyIcon}>⌕</Text>
                 <Text style={styles.emptyText}>
                   Não encontramos publicações classificadas nesta
-                  categoria no momento.
+                  categoria entre as notícias carregadas. Atualize
+                  as publicações para tentar novamente.
                 </Text>
               </View>
             ) : (
               <ScrollView
                 style={{ maxHeight: 420, marginTop: 12 }}
               >
-                {topicItems.map(item => (
+                {topicItems.map((item, index) => (
                   <Pressable
-                    key={String(item.id)}
+                    key={String(item.id || index)}
                     onPress={() => {
                       setActiveModal('');
                       openDetails(item);
@@ -2035,11 +2078,48 @@ function RecordsScreen({ navigation }) {
 
 // TELA DE PERFIL
 function ProfileScreen({ navigation }) {
-  const { styles, colors } = useAppTheme();
+  const {
+    styles,
+    colors,
+    darkMode,
+    setDarkMode,
+  } = useAppTheme();
 
   const [name, setName] = useState('');
   const [savedName, setSavedName] = useState('Usuário do IBGE News');
   const [message, setMessage] = useState('');
+
+  const [recordsCount, setRecordsCount] = useState(0);
+  const [recordsLoading, setRecordsLoading] = useState(true);
+  const [recordsError, setRecordsError] = useState('');
+
+  // Consulta os registros reais salvos no backend
+  const loadProfileActivity = async () => {
+    setRecordsLoading(true);
+    setRecordsError('');
+
+    try {
+      const response = await fetch(`${API}/registros`);
+
+      if (!response.ok) {
+        throw new Error('Não foi possível consultar sua atividade.');
+      }
+
+      const data = await response.json();
+
+      setRecordsCount(Array.isArray(data) ? data.length : 0);
+    } catch (e) {
+      setRecordsError(e.message);
+    } finally {
+      setRecordsLoading(false);
+    }
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      loadProfileActivity();
+    }, [])
+  );
 
   const saveProfile = () => {
     const cleanName = name.trim();
@@ -2050,6 +2130,7 @@ function ProfileScreen({ navigation }) {
     }
 
     setSavedName(cleanName);
+    setName('');
     setMessage('Nome atualizado nesta sessão!');
   };
 
@@ -2059,9 +2140,11 @@ function ProfileScreen({ navigation }) {
 
       <ScrollView
         style={styles.page}
-        contentContainerStyle={{ paddingBottom: 25 }}
+        contentContainerStyle={{ paddingBottom: 30 }}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
+        {/* 1. INFORMAÇÕES DO USUÁRIO */}
         <View style={styles.profileHero}>
           <View style={styles.profileAvatar}>
             <Text style={styles.profileAvatarText}>👤</Text>
@@ -2074,12 +2157,22 @@ function ProfileScreen({ navigation }) {
           <Text style={styles.profileCaption}>
             Bem-vindo(a) ao IBGE News
           </Text>
+
+          <Text
+            style={{
+              color: '#C9D9E8',
+              fontSize: 11,
+              marginTop: 12,
+            }}
+          >
+            Seu espaço de informação e descoberta.
+          </Text>
         </View>
 
         <Text style={styles.sectionTitle}>Meu perfil</Text>
 
         <Text style={styles.muted}>
-          Personalize como seu nome aparece nesta tela.
+          Personalize o nome que aparece na sua área de perfil.
         </Text>
 
         <View style={[styles.card, { marginTop: 16 }]}>
@@ -2115,14 +2208,147 @@ function ProfileScreen({ navigation }) {
               {message}
             </Text>
           )}
+
+          <Text
+            style={[
+              styles.muted,
+              { marginTop: 10, fontSize: 11 },
+            ]}
+          >
+            O nome é mantido enquanto esta sessão do aplicativo
+            estiver aberta.
+          </Text>
         </View>
 
-        <Text style={styles.sectionTitle}>
-          Sobre o aplicativo
-        </Text>
+        {/* 2. MINHA ATIVIDADE */}
+        <View style={{ marginTop: 12 }}>
+          <Text style={styles.sectionTitle}>Minha atividade</Text>
+
+          <Text style={styles.muted}>
+            Acompanhe seus registros realizados no IBGE News.
+          </Text>
+        </View>
+
+        <View style={[styles.card, { marginTop: 14 }]}>
+          <View
+            style={{
+              flexDirection: 'row',
+              marginHorizontal: -4,
+            }}
+          >
+            <View style={styles.profileStat}>
+              <Text style={styles.profileStatNumber}>
+                {recordsLoading ? '—' : recordsCount}
+              </Text>
+
+              <Text style={styles.profileStatLabel}>
+                Registros salvos
+              </Text>
+            </View>
+
+            <View style={styles.profileStat}>
+              <Text style={styles.profileStatNumber}>4</Text>
+
+              <Text style={styles.profileStatLabel}>
+                Áreas do aplicativo
+              </Text>
+            </View>
+          </View>
+
+          {!!recordsError && (
+            <Text
+              style={{
+                color: colors.red,
+                fontSize: 12,
+                marginTop: 12,
+              }}
+            >
+              {recordsError}
+            </Text>
+          )}
+
+          <Button
+            title="Ver minhas notícias salvas"
+            secondary
+            onPress={() => navigation.navigate('Registros')}
+          />
+
+          <Button
+            title="Atualizar atividade"
+            onPress={loadProfileActivity}
+            disabled={recordsLoading}
+          />
+        </View>
+
+        {/* 3. PREFERÊNCIAS */}
+        <View style={{ marginTop: 12 }}>
+          <Text style={styles.sectionTitle}>Preferências</Text>
+
+          <Text style={styles.muted}>
+            Ajuste a aparência do aplicativo.
+          </Text>
+        </View>
+
+        <View style={[styles.card, { marginTop: 14 }]}>
+          <View style={styles.preferenceRow}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={styles.cardTitle}>
+                {darkMode ? 'Modo escuro' : 'Modo claro'}
+              </Text>
+
+              <Text style={styles.muted}>
+                {darkMode
+                  ? 'A aparência escura está ativada.'
+                  : 'A aparência clara está ativada.'}
+              </Text>
+            </View>
+
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: darkMode }}
+              onPress={() => setDarkMode(previous => !previous)}
+              style={{
+                backgroundColor: darkMode ? colors.blue : colors.border,
+                width: 58,
+                height: 32,
+                borderRadius: 20,
+                padding: 4,
+                justifyContent: 'center',
+              }}
+            >
+              <View
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: 12,
+                  backgroundColor: '#FFFFFF',
+                  alignSelf: darkMode ? 'flex-end' : 'flex-start',
+                }}
+              />
+            </Pressable>
+          </View>
+
+          <View style={styles.divider} />
+
+          <Text style={styles.muted}>
+            Você também pode alternar o tema pelo botão no cabeçalho
+            das telas.
+          </Text>
+        </View>
+
+        {/* 4. SOBRE O APLICATIVO */}
+        <View style={{ marginTop: 12 }}>
+          <Text style={styles.sectionTitle}>
+            Sobre o aplicativo
+          </Text>
+        </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>IBGE News</Text>
+          <Text style={styles.tag}>IBGE NEWS</Text>
+
+          <Text style={styles.cardTitle}>
+            Informação para conhecer melhor o Brasil.
+          </Text>
 
           <Text style={styles.body}>
             O IBGE News é uma plataforma de informação e descoberta
@@ -2152,19 +2378,34 @@ function ProfileScreen({ navigation }) {
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.tag}>INFORMAÇÕES</Text>
+          <Text style={styles.tag}>INFORMAÇÕES DO PROJETO</Text>
 
-          <Text style={styles.body}>Versão: 1.0.0</Text>
+          <Text style={styles.body}>
+            Versão: 1.0.0
+          </Text>
 
           <Text style={[styles.muted, { marginTop: 8 }]}>
-            Projeto acadêmico desenvolvido com React Native, Expo
-            e uma API própria para gerenciamento dos registros.
+            Projeto acadêmico desenvolvido com React Native,
+            Expo e uma API própria para gerenciamento dos registros.
           </Text>
 
-          <Text style={[styles.muted, { marginTop: 12 }]}>
+          <View style={styles.divider} />
+
+          <Text style={styles.label}>Fontes de informação</Text>
+
+          <Text style={styles.muted}>
             As publicações, localidades e indicadores são consultados
-            nas APIs oficiais do IBGE.
+            nas APIs oficiais do Instituto Brasileiro de Geografia e
+            Estatística (IBGE).
           </Text>
+
+          <Button
+            title="Acessar o portal do IBGE"
+            secondary
+            onPress={() =>
+              Linking.openURL('https://www.ibge.gov.br/')
+            }
+          />
         </View>
       </ScrollView>
     </ScreenLayout>
