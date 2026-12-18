@@ -1,3 +1,14 @@
+Encontrei o seu `App.js` completo. Fiz a alteração diretamente nessa versão, preservando as funcionalidades existentes.
+
+As mudanças são:
+- Removi o botão de sol/lua do cabeçalho de todas as telas.
+- Mantive a opção de ativar e desativar o modo escuro em **Perfil → Preferências**.
+- Mantive a seta de voltar na tela de notícias salvas.
+- Preservei notícias, categorias, indicadores, localização e CRUD de registros.
+
+Substitua o conteúdo atual do arquivo **`App.js`** pelo código abaixo.
+
+```jsx
 import React, {
   useEffect,
   useState,
@@ -159,23 +170,11 @@ function createStyles(colors) {
     headerTop: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
+      justifyContent: 'flex-start',
     },
     headerTitle: {
       fontSize: 27,
       fontWeight: '800',
-      color: '#FFFFFF',
-    },
-    themeToggle: {
-      width: 42,
-      height: 42,
-      borderRadius: 13,
-      backgroundColor: 'rgba(255,255,255,0.15)',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    themeToggleText: {
-      fontSize: 21,
       color: '#FFFFFF',
     },
     headerSubtitle: {
@@ -513,26 +512,14 @@ function Button({
   );
 }
 
+// CABEÇALHO SEM O BOTÃO DE MODO ESCURO
 function Header({ subtitle }) {
-  const { darkMode, setDarkMode, styles } = useAppTheme();
+  const { styles } = useAppTheme();
 
   return (
     <View style={styles.header}>
       <View style={styles.headerTop}>
         <Text style={styles.headerTitle}>IBGE News</Text>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            darkMode ? 'Ativar modo claro' : 'Ativar modo escuro'
-          }
-          style={styles.themeToggle}
-          onPress={() => setDarkMode(previous => !previous)}
-        >
-          <Text style={styles.themeToggleText}>
-            {darkMode ? '☀️' : '🌙'}
-          </Text>
-        </Pressable>
       </View>
 
       <Text style={styles.headerSubtitle}>{subtitle}</Text>
@@ -2379,8 +2366,8 @@ function ProfileScreen({ navigation }) {
           <View style={styles.divider} />
 
           <Text style={styles.muted}>
-            Você também pode alternar o tema pelo botão no cabeçalho
-            das telas.
+            Alterne entre a aparência clara e escura usando o controle
+            acima, nas preferências do seu perfil.
           </Text>
         </View>
 
