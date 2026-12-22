@@ -1,3 +1,4 @@
+
 import React, {
   useEffect,
   useState,
@@ -19,6 +20,8 @@ import {
   Linking,
   Modal,
   RefreshControl,
+  Image,
+  Alert,
 } from 'react-native';
 
 import {
@@ -28,6 +31,8 @@ import {
 
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import * as Location from 'expo-location';
+import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_URL } from './src/config';
 
 const Stack = createNativeStackNavigator();
@@ -378,15 +383,16 @@ function createStyles(colors) {
       marginBottom: 16,
     },
     profileAvatar: {
-      width: 82,
-      height: 82,
-      borderRadius: 41,
+      width: 100,
+      height: 100,
+      borderRadius: 50,
       backgroundColor: 'rgba(255,255,255,0.16)',
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: 12,
       borderWidth: 2,
       borderColor: 'rgba(255,255,255,0.35)',
+      overflow: 'hidden',
     },
     profileAvatarText: {
       fontSize: 38,
@@ -1969,10 +1975,93 @@ function ProfileScreen({ navigation }) {
   const [name, setName] = useState('');
   const [savedName, setSavedName] = useState('Usuário do IBGE News');
   const [message, setMessage] = useState('');
+  const [profilePhoto, setProfilePhoto] = useState(null);
 
   const [recordsCount, setRecordsCount] = useState(0);
   const [recordsLoading, setRecordsLoading] = useState(true);
   const [recordsError, setRecordsError] = useState('');
+
+  useEffect(() => {
+    const loadProfilePhoto = async () => {
+      try {
+        const savedPhoto = await AsyncStorage.getItem(
+          'ibge_news_profile_photo'
+        );
+
+        if (savedPhoto) {
+          setProfilePhoto(savedPhoto);
+        }
+      } catch (e) {
+        setMessage('Não foi possível carregar sua foto de perfil.');
+      }
+    };
+
+    loadProfilePhoto();
+  }, []);
+
+  const pickProfilePhoto = async () => {
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        setMessage('Permita o acesso à galeria para escolher uma foto.');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+
+      if (result.canceled || !result.assets?.length) {
+        return;
+      }
+
+      const photoUri = result.assets[0].uri;
+
+      await AsyncStorage.setItem(
+        'ibge_news_profile_photo',
+        photoUri
+      );
+
+      setProfilePhoto(photoUri);
+      setMessage('Foto de perfil atualizada com sucesso!');
+    } catch (e) {
+      setMessage('Não foi possível atualizar sua foto de perfil.');
+    }
+  };
+
+  const removeProfilePhoto = () => {
+    Alert.alert(
+      'Remover foto',
+      'Deseja realmente remover sua foto de perfil?',
+      [
+        {
+          text: 'Cancelar',
+          style: 'cancel',
+        },
+        {
+          text: 'Remover',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await AsyncStorage.removeItem(
+                'ibge_news_profile_photo'
+              );
+
+              setProfilePhoto(null);
+              setMessage('Foto de perfil removida.');
+            } catch (e) {
+              setMessage('Não foi possível remover a foto.');
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const loadProfileActivity = async () => {
     setRecordsLoading(true);
@@ -2014,6 +2103,11 @@ function ProfileScreen({ navigation }) {
     setMessage('Nome atualizado nesta sessão!');
   };
 
+  const messageIsSuccess =
+    message.includes('atualizado') ||
+    message.includes('removida') ||
+    message.includes('sucesso');
+
   return (
     <ScreenLayout navigation={navigation} active="Perfil">
       <Header subtitle="SEU ESPAÇO NO IBGE NEWS" />
@@ -2026,7 +2120,18 @@ function ProfileScreen({ navigation }) {
       >
         <View style={styles.profileHero}>
           <View style={styles.profileAvatar}>
-            <Text style={styles.profileAvatarText}>👤</Text>
+            {profilePhoto ? (
+              <Image
+                source={{ uri: profilePhoto }}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                }}
+                resizeMode="cover"
+              />
+            ) : (
+              <Text style={styles.profileAvatarText}>👤</Text>
+            )}
           </View>
 
           <Text style={styles.profileName}>
@@ -2046,6 +2151,47 @@ function ProfileScreen({ navigation }) {
           >
             Seu espaço de informação e descoberta.
           </Text>
+        </View>
+
+        <View style={[styles.card, { marginTop: 16 }]}>
+          <Text style={styles.sectionTitle}>
+            Minha foto de perfil
+          </Text>
+
+          <Text style={styles.muted}>
+            Escolha uma foto da galeria para personalizar seu perfil.
+          </Text>
+
+          <Button
+            title={
+              profilePhoto
+                ? 'Trocar foto de perfil'
+                : 'Adicionar foto de perfil'
+            }
+            onPress={pickProfilePhoto}
+          />
+
+          {profilePhoto && (
+            <Button
+              title="Remover foto"
+              danger
+              onPress={removeProfilePhoto}
+            />
+          )}
+
+          {!!message && (
+            <Text
+              style={{
+                color: messageIsSuccess
+                  ? colors.green
+                  : colors.red,
+                marginTop: 12,
+                fontWeight: '700',
+              }}
+            >
+              {message}
+            </Text>
+          )}
         </View>
 
         <Text style={styles.sectionTitle}>Meu perfil</Text>
@@ -2073,20 +2219,6 @@ function ProfileScreen({ navigation }) {
             title="Salvar nome"
             onPress={saveProfile}
           />
-
-          {!!message && (
-            <Text
-              style={{
-                color: message.includes('atualizado')
-                  ? colors.green
-                  : colors.red,
-                marginTop: 12,
-                fontWeight: '700',
-              }}
-            >
-              {message}
-            </Text>
-          )}
 
           <Text
             style={[
@@ -2185,7 +2317,9 @@ function ProfileScreen({ navigation }) {
               accessibilityState={{ checked: darkMode }}
               onPress={() => setDarkMode(previous => !previous)}
               style={{
-                backgroundColor: darkMode ? colors.blue : colors.border,
+                backgroundColor: darkMode
+                  ? colors.blue
+                  : colors.border,
                 width: 58,
                 height: 32,
                 borderRadius: 20,
