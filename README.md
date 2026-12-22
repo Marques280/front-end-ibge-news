@@ -1,225 +1,136 @@
-# IBGE News | Frontend React Native
+IBGE News
+Aplicativo desenvolvido com React Native e Expo para aproximar o público das informações oficiais do Instituto Brasileiro de Geografia e Estatística (IBGE). O app reúne notícias, indicadores e curiosidades sobre o Brasil e permite associar uma notícia escolhida à localização atual do dispositivo, salvando esse registro em um backend.
+Objetivo
+Facilitar o acesso a conteúdos e dados oficiais do IBGE em uma interface móvel, além de permitir que o usuário organize registros de notícias vinculados a coordenadas geográficas.
+Funcionalidades
+Notícias e conteúdo do IBGE
+- Consulta notícias na API de Notícias do IBGE.
+- Exibe uma publicação em destaque, com título, data e introdução.
+- Permite abrir os detalhes e acessar a publicação completa no site do IBGE.
+- Atualização manual do conteúdo por gesto de atualização.
+- Classificação temática automática das notícias em Economia, Sociedade, Geociências, Meio ambiente e Geral.
+- Exploração de publicações por assunto.
+Brasil em números
+- Consulta dados de regiões, estados e municípios pela API de Localidades do IBGE.
+- Consulta a estimativa populacional pela API de Agregados do IBGE.
+- Exibe curiosidades relacionadas à divisão regional, unidades da Federação e municípios.
+Registros com localização
+- Solicita permissão de localização em primeiro plano quando o usuário pede para obter sua posição.
+- Captura latitude e longitude do dispositivo.
+- Associa as coordenadas a uma notícia selecionada.
+- Salva e consulta registros por meio do backend.
+- Permite pesquisar registros pelo título e pela data de publicação.
+- Permite editar e excluir registros já salvos.
+Perfil e preferências
+- Permite escolher uma foto da galeria, alterar ou remover a foto.
+- Permite informar um nome de exibição durante a sessão.
+- Exibe a quantidade de registros consultados no backend.
+- Inclui alternância entre tema claro e escuro.
+Observação sobre o perfil: a foto é armazenada localmente com AsyncStorage. O nome informado no perfil é mantido apenas no estado da aplicação (não é persistido após o encerramento). O modo escuro também é controlado pelo estado da aplicação e volta ao padrão ao reiniciar.
 
-Aplicativo móvel acadêmico desenvolvido em **React Native com Expo** para consultar notícias oficiais do IBGE, exibir detalhes, obter a localização atual do dispositivo mediante permissão e associar uma notícia selecionada às coordenadas geográficas. Os registros são enviados a um backend separado e podem ser consultados no próprio aplicativo.
-
-> **Escopo:** este README documenta somente o frontend, localizado na pasta `mobile/`. O backend Node.js/Express com SQLite é necessário para salvar e listar registros.
-
-## 1. Funcionalidades
-
-- **Notícias:** consulta à API de Notícias do IBGE e listagem de títulos, datas e introduções.
-- **Detalhes:** exibição das informações da notícia e link para a publicação completa.
-- **Localização:** solicitação de permissão e leitura pontual de latitude e longitude pelo `expo-location`.
-- **Associação:** envio da notícia selecionada e das coordenadas ao backend via `POST /registros`.
-- **Registros:** consulta via `GET /registros` e exibição dos registros persistidos.
-- **Navegação:** transição entre as quatro telas com React Navigation.
-- **Tratamento de erros:** mensagens para falhas de rede, localização e gravação.
-
-**Importante:** o app não identifica notícias próximas ao usuário. A associação geográfica significa que uma notícia escolhida foi vinculada à localização do dispositivo no momento do registro.
-
-## 2. Tecnologias
-
-| Tecnologia | Finalidade |
-|---|---|
-| React Native | Interface móvel |
-| Expo | Execução e desenvolvimento |
-| React Navigation (`@react-navigation/native` e `@react-navigation/native-stack`) | Navegação entre telas |
-| Expo Location (`expo-location`) | Geolocalização sob demanda |
-| Fetch API | Requisições HTTP/HTTPS |
-| API de Notícias do IBGE v3 | Fonte das notícias |
-
-## 3. Estrutura de arquivos
-
-```text
-mobile/
-├── App.js             # Telas, navegação e requisições
-├── app.json           # Configuração do Expo e permissões
-├── package.json       # Dependências e scripts
-├── README.md          # Documentação do frontend
+Tecnologias e dependências
+Tecnologia / biblioteca	Utilização
+React Native	Construção da interface
+Expo SDK 54	Ambiente de desenvolvimento e execução
+React 19	Componentes e gerenciamento de estado
+React Native Web	Execução da interface na web
+React Navigation 7	Navegação entre telas
+Expo Location	Permissão e obtenção da localização
+Expo Image Picker	Seleção de foto na galeria
+AsyncStorage	Armazenamento local da foto de perfil
+Fetch API	Comunicação com APIs externas e backend
+API de Notícias do IBGE	Consulta de notícias
+API de Localidades do IBGE	Consulta de regiões, estados e municípios
+API de Agregados do IBGE	Consulta de estimativa populacional
+Backend próprio	Persistência e gerenciamento dos registros
+Estrutura do projeto
+front-end-ibge-news/
+├── App.js
+├── app.json
+├── package.json
+├── README.md
 └── src/
-    └── config.js      # Endereço do backend
-```
+    └── config.js
+A navegação, as telas, os componentes visuais e as chamadas de API estão atualmente concentrados em App.js. O endereço do backend é configurado em src/config.js.
+Requisitos
+- Node.js e npm.
+- Conexão com a internet.
+- Expo Go compatível com o SDK do projeto ou um ambiente de emulador/dispositivo configurado.
+- Backend do IBGE News disponível para utilizar as funções de criação, consulta, edição e exclusão de registros.
+Instalação e execução
+1. Clone o repositório:
+   git clone https://github.com/Marques280/front-end-ibge-new.git
+2. Entre na pasta do projeto:
+   cd front-end-ibge-new
+3. Instale as dependências:
+   npm install
+4. Inicie o Expo:
+   npx expo start
+5. Abra o projeto pelo Expo Go, emulador Android/iOS ou ambiente web compatível.
+Para executar diretamente em uma plataforma:
+npm run android
+npm run ios
+npm run web
+Para gerar a exportação web configurada no projeto:
+npm run build
+Configuração do backend
+O endereço do backend está definido em src/config.js:
+export const API_URL = 'https://back-end-ibge-news-production.up.railway.app';
+Se o backend for publicado em outro endereço, atualize essa constante. O frontend utiliza a URL configurada para acessar os endpoints de registros.
+Endpoints utilizados pelo frontend
+Método	Endpoint	Finalidade
+GET	/registros	Listar registros salvos
+POST	/registros	Criar registro com dados da notícia e coordenadas
+PUT	/registros/:id	Atualizar um registro
+DELETE	/registros/:id	Excluir um registro
+O envio de um novo registro utiliza os campos noticiaId, titulo, dataPublicacao, latitude e longitude.
+APIs públicas do IBGE
+O aplicativo consulta diretamente os serviços públicos do IBGE:
+Notícias
+https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=100&page=1&tipo=noticia
+A aplicação lê o array items da resposta. Os campos utilizados na interface incluem id, titulo, introducao, data_publicacao e link.
+Localidades
+https://servicodados.ibge.gov.br/api/v1/localidades/regioes
+https://servicodados.ibge.gov.br/api/v1/localidades/estados
+https://servicodados.ibge.gov.br/api/v1/localidades/municipios
+Estimativa populacional
+https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos/-1/variaveis/9324?localidades=N1[all]
+A aplicação identifica o período mais recente disponível na série retornada pela API.
+Telas e navegação
+- Notícias / Início: publicação em destaque, dados do Brasil, curiosidades e exploração por assunto.
+- Detalhes: informações da notícia selecionada, acesso à publicação original e opção de associá-la à localização.
+- Localização: obtenção de coordenadas e envio do registro ao backend.
+- Registros / Salvos: listagem, filtros por título e data, edição e exclusão.
+- Perfil: foto, nome de exibição, quantidade de registros e preferência de tema claro/escuro.
+Permissões e privacidade
+O aplicativo solicita acesso à localização em primeiro plano e acesso à galeria quando o usuário escolhe adicionar uma foto de perfil. A localização é obtida sob demanda, após a ação do usuário e a concessão da permissão; o código não implementa rastreamento contínuo em segundo plano.
 
-No projeto entregue, as quatro telas estão organizadas como componentes dentro de `App.js`.
-
-## 4. Pré-requisitos
-
-- Node.js LTS e npm instalados no computador.
-- Expo Go no celular ou emulador Android/iOS compatível.
-- Conexão à internet para consultar o IBGE.
-- Backend do IBGE News em execução para as funções de salvar e listar registros.
-- Celular e computador na mesma rede local, caso o backend esteja hospedado no computador.
-
-## 5. Instalação e execução
-
-Abra um terminal na pasta `mobile` e execute:
-
-```bash
-npm install
-npx expo install --fix
-npx expo start
-```
-
-O Expo exibirá opções para abrir o app em um emulador ou escanear o QR Code com o Expo Go. Se a versão do Expo Go não for compatível com o SDK do projeto, ajuste as dependências conforme a versão instalada.
-
-### Configurar o backend
-
-Edite `src/config.js`:
-
-```js
-// IP do computador que está executando o backend na rede local
-export const API_URL = 'http://192.168.1.100:3001';
-```
-
-Substitua `192.168.1.100` pelo IP real do computador. Exemplos:
-
-| Ambiente | URL típica |
-|---|---|
-| Celular físico na mesma rede Wi-Fi | `http://IP_DO_COMPUTADOR:3001` |
-| Emulador Android | `http://10.0.2.2:3001` |
-| Simulador iOS no mesmo computador | `http://localhost:3001` |
-
-**Atenção:** `localhost` em um celular físico aponta para o próprio celular, não para o computador. Confira também o firewall e a porta `3001`. O HTTP sem criptografia está previsto apenas para desenvolvimento local; em produção, use HTTPS.
-
-## 6. Telas do aplicativo
-
-### Notícias
-
-- Faz uma requisição à API do IBGE quando a tela é aberta pela primeira vez.
-- Exibe as notícias retornadas, com título, data e introdução.
-- Permite selecionar uma notícia e acessar a tela de detalhes.
-- Apresenta opção de nova tentativa quando a consulta falha.
-
-### Detalhes
-
-- Exibe título, data de publicação e introdução da notícia selecionada.
-- Abre o link da notícia completa no navegador.
-- Encaminha a notícia selecionada à tela de localização.
-
-### Localização
-
-- Solicita permissão de localização em primeiro plano.
-- Captura as coordenadas atuais com `Location.getCurrentPositionAsync`.
-- Exibe latitude e longitude.
-- Se uma notícia foi selecionada, permite enviar os dados ao backend.
-
-### Registros
-
-- Consulta o backend ao acessar a tela.
-- Lista notícias associadas às coordenadas salvas no banco de dados.
-- Exibe uma mensagem quando não há registros ou quando o servidor está indisponível.
-
-## 7. Integração com a API do IBGE
-
-**Endpoint utilizado:**
-
-```text
-GET https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=20&page=1&tipo=noticia
-```
-
-O frontend usa `fetch` para obter a resposta JSON e lê o array `items`. Os principais campos utilizados são:
-
-| Campo | Uso |
-|---|---|
-| `id` | Identificador da notícia |
-| `titulo` | Título exibido na lista e nos detalhes |
-| `introducao` | Resumo exibido na interface |
-| `data_publicacao` | Data exibida e enviada ao backend |
-| `link` | Endereço da notícia completa |
-
-Exemplo simplificado de consulta:
-
-```js
-const resposta = await fetch(
-  'https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=20&page=1&tipo=noticia'
-);
-if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
-const dados = await resposta.json();
-const noticias = Array.isArray(dados.items) ? dados.items : [];
-```
-
-A versão atual consulta a primeira página com até 20 notícias; não há paginação infinita implementada.
-
-## 8. Geolocalização e privacidade
-
-A localização é obtida **somente após uma ação do usuário**, com permissão em primeiro plano:
-
-```js
-import * as Location from 'expo-location';
-
-const permissao = await Location.requestForegroundPermissionsAsync();
-if (permissao.status === 'granted') {
-  const posicao = await Location.getCurrentPositionAsync({
-    accuracy: Location.Accuracy.Balanced,
-  });
-  console.log(posicao.coords.latitude, posicao.coords.longitude);
-}
-```
-
-O aplicativo não faz rastreamento contínuo nem coleta em segundo plano. As coordenadas são dados pessoais potencialmente sensíveis: obtenha consentimento informado para seu armazenamento e proteja o backend antes de disponibilizar o projeto publicamente.
-
-## 9. Comunicação com o backend
-
-### Salvar associação: `POST /registros`
-
-O frontend envia um JSON como:
-
-```json
-{
-  "noticiaId": 123,
-  "titulo": "Exemplo de notícia",
-  "dataPublicacao": "01/01/2026 10:00:00",
-  "latitude": -7.94,
-  "longitude": -34.87
-}
-```
-
-A resposta esperada em caso de sucesso é HTTP `201`.
-
-### Consultar associações: `GET /registros`
-
-O frontend recebe um array JSON com campos como `id`, `titulo`, `latitude`, `longitude` e `criado_em`. O backend do projeto retorna até 100 registros, ordenados do mais recente para o mais antigo.
-
-## 10. Como testar
-
-1. Inicie o backend com `npm start` na pasta `backend`.
-2. Configure `API_URL` e inicie o frontend com `npx expo start`.
-3. Abra **Notícias** e confira se os dados do IBGE aparecem.
-4. Abra uma notícia e confira **Detalhes**.
-5. Toque em **Associar à minha localização**.
-6. Autorize o acesso e toque em **Obter localização atual**.
-7. Toque em **Salvar notícia e localização**.
-8. Abra **Registros** e confirme a associação gravada.
-9. Opcionalmente, confira os dados diretamente em `GET http://localhost:3001/registros` no computador que hospeda o backend.
-
-### Problemas comuns
-
-| Problema | Verificação |
-|---|---|
-| Notícias não carregam | Conexão à internet e disponibilidade da API do IBGE |
-| Erro de conexão com o backend | IP, porta 3001, firewall e rede local |
-| Permissão de localização negada | Permissões do aplicativo nas configurações do dispositivo |
-| Localização indisponível | GPS/serviços de localização ativados e ambiente de teste |
-| Erro de dependências do Expo | Execute `npx expo install --fix` e confira a compatibilidade do SDK |
-
-## 11. Limitações e melhorias futuras
-
-- Implementar paginação e busca de notícias.
-- Separar componentes e serviços em arquivos específicos conforme o projeto crescer.
-- Adicionar testes automatizados e indicadores de carregamento mais detalhados.
-- Implementar autenticação e exclusão de registros no backend.
-- Utilizar HTTPS em ambientes publicados.
-- Adicionar política de privacidade e retenção de dados de localização.
-
-## 12. Referências
-
-- [API de Notícias do IBGE](https://servicodados.ibge.gov.br/api/docs/noticias?versao=3)
-- [React Native](https://reactnative.dev/)
-- [Expo](https://docs.expo.dev/)
-- [Expo Location](https://docs.expo.dev/versions/latest/sdk/location/)
-- [React Navigation](https://reactnavigation.org/)
-
----
-
-**Projeto:** IBGE News  
-**Módulo:** Frontend React Native  
-**Finalidade:** Projeto acadêmico de integração com API pública, geolocalização e backend REST.
+As coordenadas são enviadas ao backend somente no fluxo de associação de uma notícia à localização. A foto selecionada é guardada localmente pelo AsyncStorage. Antes de disponibilizar o serviço publicamente, é importante informar ao usuário como esses dados são utilizados e protegidos.
+Teste do fluxo principal
+1. Inicie o aplicativo com npx expo start.
+2. Acesse a tela inicial e aguarde o carregamento das notícias e dos indicadores.
+3. Abra uma notícia e consulte seus detalhes.
+4. Selecione Associar à minha localização.
+5. Solicite a localização e conceda a permissão ao aplicativo.
+6. Com as coordenadas disponíveis, selecione Salvar notícia e localização.
+7. Acesse Salvos para consultar, filtrar, editar ou excluir o registro.
+As operações de registros dependem de o backend estar acessível e configurado corretamente em src/config.js.
+Scripts disponíveis
+Comando	Ação
+npm start	Inicia o Expo
+npm run android	Inicia o Expo direcionado ao Android
+npm run ios	Inicia o Expo direcionado ao iOS
+npm run web	Inicia a versão web
+npm run build	Executa expo export --platform web
+Referências
+- API de Notícias do IBGE
+- API de Localidades do IBGE
+- API de Agregados do IBGE
+- Documentação do React Native
+- Documentação do Expo
+- Expo Location
+- Expo Image Picker
+- React Navigation
+Projeto: IBGE News
+Módulo: Frontend
+Finalidade: Aplicação acadêmica para consulta de informações oficiais do IBGE e associação de notícias a registros geográficos.
