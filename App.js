@@ -707,7 +707,7 @@ function NewsScreen({ navigation }) {
     {
       icon: '🏙️',
       title: 'Milhares de municípios',
-      text: `A base de localidades do IBGE reúne ${formatNumber(municipalities.length)} municípios brasileiros.`,
+      text: `A base de localidades do IBGE reúne ${formatNumber(municipalities.length || 5571)} municípios brasileiros.`,
       source: 'IBGE — API de Localidades',
     },
   ];
@@ -722,15 +722,6 @@ function NewsScreen({ navigation }) {
 
   const topicItems = items.filter(
     item => getNewsCategory(item) === selectedTopic
-  );
-
-  const SectionTitle = ({ title, subtitle }) => (
-    <View style={{ marginBottom: 14 }}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {!!subtitle && (
-        <Text style={styles.muted}>{subtitle}</Text>
-      )}
-    </View>
   );
 
   return (
@@ -930,7 +921,7 @@ function NewsScreen({ navigation }) {
                   color: colors.blue,
                 }}
               >
-                {geoLoading ? '—' : regions.length}
+                5
               </Text>
               <Text style={styles.muted}>Regiões</Text>
             </View>
@@ -943,7 +934,7 @@ function NewsScreen({ navigation }) {
                   color: colors.blue,
                 }}
               >
-                {geoLoading ? '—' : states.length}
+                27
               </Text>
               <Text style={styles.muted}>UFs</Text>
             </View>
@@ -956,9 +947,7 @@ function NewsScreen({ navigation }) {
                   color: colors.blue,
                 }}
               >
-                {geoLoading
-                  ? '—'
-                  : formatNumber(municipalities.length)}
+                5.571
               </Text>
               <Text style={styles.muted}>Municípios</Text>
             </View>
@@ -975,12 +964,6 @@ function NewsScreen({ navigation }) {
               {geoError}
             </Text>
           )}
-
-          <Button
-            title="Ver todos os indicadores"
-            secondary
-            onPress={() => setActiveModal('indicadores')}
-          />
         </View>
 
         <View style={{ marginTop: 18, marginBottom: 14 }}>
@@ -1148,113 +1131,6 @@ function NewsScreen({ navigation }) {
           ))}
         </View>
       </ScrollView>
-
-      <Modal
-        visible={activeModal === 'indicadores'}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setActiveModal('')}
-      >
-        <View style={styles.modalBackground}>
-          <View style={styles.modalCard}>
-            <ScrollView>
-              <Text style={styles.formTitle}>
-                Brasil em números
-              </Text>
-
-              <Text style={styles.muted}>
-                Indicadores consultados nas APIs oficiais do IBGE.
-              </Text>
-
-              {[
-                {
-                  label: 'População estimada',
-                  value: population
-                    ? formatNumber(population)
-                    : 'Indisponível',
-                  detail: populationYear
-                    ? `Ano de referência: ${populationYear}`
-                    : 'Estimativa do IBGE',
-                  icon: '👥',
-                },
-                {
-                  label: 'Grandes regiões',
-                  value: formatNumber(regions.length),
-                  detail: 'Divisão regional brasileira',
-                  icon: '🌎',
-                },
-                {
-                  label: 'Unidades da Federação',
-                  value: formatNumber(states.length),
-                  detail: 'Estados e Distrito Federal',
-                  icon: '🏛️',
-                },
-                {
-                  label: 'Municípios',
-                  value: formatNumber(municipalities.length),
-                  detail: 'Localidades cadastradas pelo IBGE',
-                  icon: '🏙️',
-                },
-              ].map(indicator => (
-                <View
-                  key={indicator.label}
-                  style={[
-                    styles.card,
-                    { marginTop: 14, marginBottom: 0 },
-                  ]}
-                >
-                  <Text style={styles.tag}>
-                    {indicator.icon} {indicator.label.toUpperCase()}
-                  </Text>
-
-                  <Text
-                    style={{
-                      color: colors.blue,
-                      fontSize: 25,
-                      fontWeight: '900',
-                      marginVertical: 5,
-                    }}
-                  >
-                    {indicator.value}
-                  </Text>
-
-                  <Text style={styles.muted}>
-                    {indicator.detail}
-                  </Text>
-                </View>
-              ))}
-
-              {!!geoError && (
-                <Text
-                  style={{
-                    color: colors.red,
-                    marginTop: 12,
-                  }}
-                >
-                  {geoError}
-                </Text>
-              )}
-
-              <Text style={[styles.muted, { marginTop: 15 }]}>
-                Fonte: Instituto Brasileiro de Geografia e Estatística
-                (IBGE). Os valores são consultados nas APIs oficiais.
-              </Text>
-
-              <Button
-                title="Atualizar indicadores"
-                onPress={loadBrazilData}
-                disabled={geoLoading}
-              />
-
-              <Button
-                title="Fechar"
-                secondary
-                onPress={() => setActiveModal('')}
-              />
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
 
       <Modal
         visible={activeModal === 'assunto'}
