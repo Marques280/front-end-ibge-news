@@ -548,6 +548,8 @@ function BottomNav({ navigation, active }) {
             </Text>
 
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
               style={[
                 styles.navText,
                 selected && styles.navActive,
